@@ -23,8 +23,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mac-lucky/ai-lektor/internal/subs"
-	"github.com/mac-lucky/ai-lektor/internal/vad"
+	"github.com/mac-lucky/ai-lector/internal/subs"
+	"github.com/mac-lucky/ai-lector/internal/vad"
 )
 
 // Report says how well the chosen cues line up with the speech.

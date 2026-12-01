@@ -1,4 +1,4 @@
-// Command ai-lektor adds a lektor track (Polish by default, see LANGUAGE) to
+// Command ai-lector adds a lektor track (Polish by default, see LANGUAGE) to
 // every video in a library that has subtitles but no audio in that language.
 package main
 
@@ -19,13 +19,13 @@ import (
 	"syscall"
 	_ "time/tzdata" // TZ works in an image without zoneinfo, so CRON_SCHEDULE is local time
 
-	"github.com/mac-lucky/ai-lektor/internal/arr"
-	"github.com/mac-lucky/ai-lektor/internal/config"
-	"github.com/mac-lucky/ai-lektor/internal/media"
-	"github.com/mac-lucky/ai-lektor/internal/normalize"
-	"github.com/mac-lucky/ai-lektor/internal/pipeline"
-	"github.com/mac-lucky/ai-lektor/internal/runner"
-	"github.com/mac-lucky/ai-lektor/internal/tts"
+	"github.com/mac-lucky/ai-lector/internal/arr"
+	"github.com/mac-lucky/ai-lector/internal/config"
+	"github.com/mac-lucky/ai-lector/internal/media"
+	"github.com/mac-lucky/ai-lector/internal/normalize"
+	"github.com/mac-lucky/ai-lector/internal/pipeline"
+	"github.com/mac-lucky/ai-lector/internal/runner"
+	"github.com/mac-lucky/ai-lector/internal/tts"
 )
 
 // Build metadata, injected via -ldflags at build time (see Dockerfile).
@@ -56,7 +56,7 @@ func run(args []string) int {
 	case "scan":
 		return cmdScan(ctx, args)
 	case "version", "--version":
-		fmt.Printf("ai-lektor %s (commit %s, built %s)\n", version, commit, buildDate)
+		fmt.Printf("ai-lector %s (commit %s, built %s)\n", version, commit, buildDate)
 		return 0
 	case "help", "-h", "-help", "--help":
 		usage(os.Stdout)
@@ -67,13 +67,13 @@ func run(args []string) int {
 }
 
 func usage(w io.Writer) {
-	_, _ = fmt.Fprint(w, `Usage: ai-lektor [command]
+	_, _ = fmt.Fprint(w, `Usage: ai-lector [command]
 
 Commands:
   run      process the library on CRON_SCHEDULE, or once with RUN_NOW (default)
-  file     voice one video: ai-lektor file VIDEO [--start S --length L] [--out PATH]
+  file     voice one video: ai-lector file VIDEO [--start S --length L] [--out PATH]
            [--backend http|edge|azure] [--voice NAME] [--preview-video OUT.mp4]
-  scan     count what a run would do, without speech: ai-lektor scan [-v]
+  scan     count what a run would do, without speech: ai-lector scan [-v]
   version  print the version
 
 Settings come from the environment; see the README.
@@ -82,7 +82,7 @@ Settings come from the environment; see the README.
 
 func cmdRun(ctx context.Context) int {
 	cfg := config.FromEnv()
-	slog.Info("ai-lektor starting", "version", version, "commit", commit, "libraries", strings.Join(cfg.LibraryDirs, ","),
+	slog.Info("ai-lector starting", "version", version, "commit", commit, "libraries", strings.Join(cfg.LibraryDirs, ","),
 		"backend", cfg.TTSBackend, "schedule", cfg.CronSchedule, "run_now", cfg.RunNow, "output", cfg.OutputMode)
 	if err := runner.Daemon(ctx, cfg, backendFor(cfg), llmFor(cfg)); err != nil {
 		slog.Error("stopped", "err", err)
@@ -104,7 +104,7 @@ func cmdFile(ctx context.Context, args []string) int {
 		return 2
 	}
 	if len(pos) != 1 {
-		_, _ = fmt.Fprintln(os.Stderr, "usage: ai-lektor file VIDEO [flags]")
+		_, _ = fmt.Fprintln(os.Stderr, "usage: ai-lector file VIDEO [flags]")
 		fs.PrintDefaults()
 		return 2
 	}
@@ -239,7 +239,7 @@ func cmdScan(ctx context.Context, args []string) int {
 }
 
 // parseInterspersed lets flags come after positional arguments, as in
-// `ai-lektor file Film.mkv --start 600`.
+// `ai-lector file Film.mkv --start 600`.
 func parseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 	var pos []string
 	for {

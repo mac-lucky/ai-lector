@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mac-lucky/ai-lektor/internal/config"
+	"github.com/mac-lucky/ai-lector/internal/config"
 )
 
 // App is one Radarr or Sonarr instance and the API list of its titles.

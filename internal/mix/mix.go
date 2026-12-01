@@ -21,8 +21,8 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/mac-lucky/ai-lektor/internal/media"
-	"github.com/mac-lucky/ai-lektor/internal/schedule"
+	"github.com/mac-lucky/ai-lector/internal/media"
+	"github.com/mac-lucky/ai-lector/internal/schedule"
 )
 
 const (

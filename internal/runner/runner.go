@@ -21,19 +21,19 @@ import (
 
 	"github.com/robfig/cron/v3"
 
-	"github.com/mac-lucky/ai-lektor/internal/arr"
-	"github.com/mac-lucky/ai-lektor/internal/config"
-	"github.com/mac-lucky/ai-lektor/internal/lang"
-	"github.com/mac-lucky/ai-lektor/internal/media"
-	"github.com/mac-lucky/ai-lektor/internal/normalize"
-	"github.com/mac-lucky/ai-lektor/internal/pipeline"
-	"github.com/mac-lucky/ai-lektor/internal/tts"
+	"github.com/mac-lucky/ai-lector/internal/arr"
+	"github.com/mac-lucky/ai-lector/internal/config"
+	"github.com/mac-lucky/ai-lector/internal/lang"
+	"github.com/mac-lucky/ai-lector/internal/media"
+	"github.com/mac-lucky/ai-lector/internal/normalize"
+	"github.com/mac-lucky/ai-lector/internal/pipeline"
+	"github.com/mac-lucky/ai-lector/internal/tts"
 )
 
 // VideoExt are the extensions, lower case, of the files a run voices.
 var VideoExt = []string{".mkv", ".mp4", ".m4v", ".avi"}
 
-// fileOnlyExt are containers `ai-lektor file` can voice but a run does not:
+// fileOnlyExt are containers `ai-lector file` can voice but a run does not:
 // the lektor track next to one is not an orphan.
 var fileOnlyExt = []string{".ts", ".m2ts", ".mts", ".webm", ".mov", ".mpg", ".mpeg", ".wmv", ".vob", ".flv", ".ogv", ".3gp"}
 

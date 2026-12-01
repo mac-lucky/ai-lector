@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mac-lucky/ai-lektor/internal/arr"
-	"github.com/mac-lucky/ai-lektor/internal/config"
-	"github.com/mac-lucky/ai-lektor/internal/lang"
-	"github.com/mac-lucky/ai-lektor/internal/normalize"
-	"github.com/mac-lucky/ai-lektor/internal/pipeline"
-	"github.com/mac-lucky/ai-lektor/internal/tts"
+	"github.com/mac-lucky/ai-lector/internal/arr"
+	"github.com/mac-lucky/ai-lector/internal/config"
+	"github.com/mac-lucky/ai-lector/internal/lang"
+	"github.com/mac-lucky/ai-lector/internal/normalize"
+	"github.com/mac-lucky/ai-lector/internal/pipeline"
+	"github.com/mac-lucky/ai-lector/internal/tts"
 )
 
 var pl = lang.Get("pl")
@@ -72,7 +72,7 @@ func TestOrphanedLektorTrackIsFound(t *testing.T) {
 	touch(t, filepath.Join(dir, "Upper.MKV"))
 	touch(t, filepath.Join(dir, "Upper.pl.lektor.mka"))
 	touch(t, filepath.Join(dir, "sub", "Gone.pl.lektor.mka"))
-	// Voiced by `ai-lektor file`: the video is there, only not one a run voices.
+	// Voiced by `ai-lector file`: the video is there, only not one a run voices.
 	touch(t, filepath.Join(dir, "Recording.TS"))
 	touch(t, filepath.Join(dir, "Recording.pl.lektor.mka"))
 	// A leftover extra does not keep a track whose video is gone.

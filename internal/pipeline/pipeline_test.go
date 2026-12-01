@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mac-lucky/ai-lektor/internal/config"
-	"github.com/mac-lucky/ai-lektor/internal/lang"
-	"github.com/mac-lucky/ai-lektor/internal/media"
-	"github.com/mac-lucky/ai-lektor/internal/subs"
-	"github.com/mac-lucky/ai-lektor/internal/tts"
-	"github.com/mac-lucky/ai-lektor/internal/vad"
+	"github.com/mac-lucky/ai-lector/internal/config"
+	"github.com/mac-lucky/ai-lector/internal/lang"
+	"github.com/mac-lucky/ai-lector/internal/media"
+	"github.com/mac-lucky/ai-lector/internal/subs"
+	"github.com/mac-lucky/ai-lector/internal/tts"
+	"github.com/mac-lucky/ai-lector/internal/vad"
 )
 
 var pl = lang.Get("pl")

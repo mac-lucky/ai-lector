@@ -14,26 +14,26 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mac-lucky/ai-lektor/internal/subs"
-	"github.com/mac-lucky/ai-lektor/internal/vad"
+	"github.com/mac-lucky/ai-lector/internal/subs"
+	"github.com/mac-lucky/ai-lector/internal/vad"
 )
 
 // Calibration on real episodes, which a public repo cannot ship. Set
-// AILEKTOR_CALIB to a directory of 16 kHz mono WAVs (ffmpeg -i <video> -map
+// AILECTOR_CALIB to a directory of 16 kHz mono WAVs (ffmpeg -i <video> -map
 // 0:a:0 -ac 1 -ar 16000 <stem>.wav), each with its Polish subtitle beside it
 // as <stem>*.pl.srt (and optionally the English one as <stem>*.en.srt), and
 // run with -v to see the table. Every subtitle is also tried against every
 // other fixture's audio, and the library subtitle is shifted, rescaled and
 // cut to check that the result comes back to the same place.
 func calibFixtures(t *testing.T) (dir string, wavs []string) {
-	dir = os.Getenv("AILEKTOR_CALIB")
+	dir = os.Getenv("AILECTOR_CALIB")
 	if dir == "" {
-		t.Skip("AILEKTOR_CALIB is not set")
+		t.Skip("AILECTOR_CALIB is not set")
 	}
 	wavs, _ = filepath.Glob(filepath.Join(dir, "*.wav"))
 	wavs = slices.DeleteFunc(wavs, func(w string) bool { return strings.HasSuffix(w, ".part.wav") })
 	if len(wavs) == 0 {
-		t.Skip("no WAVs in AILEKTOR_CALIB")
+		t.Skip("no WAVs in AILECTOR_CALIB")
 	}
 	return dir, wavs
 }

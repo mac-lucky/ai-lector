@@ -1,13 +1,13 @@
 <img src="icon.svg" width="96" align="right" alt="">
 
-# ai-lektor
+# ai-lector
 
-[![GitHub Release](https://img.shields.io/github/v/release/mac-lucky/ai-lektor)](https://github.com/mac-lucky/ai-lektor/releases)
-[![CI/CD](https://github.com/mac-lucky/ai-lektor/actions/workflows/ci.yml/badge.svg)](https://github.com/mac-lucky/ai-lektor/actions/workflows/ci.yml)
-[![Platform](https://img.shields.io/badge/platform-amd64%20%7C%20arm64-blue)](https://github.com/mac-lucky/ai-lektor/pkgs/container/ai-lektor)
+[![GitHub Release](https://img.shields.io/github/v/release/mac-lucky/ai-lector)](https://github.com/mac-lucky/ai-lector/releases)
+[![CI/CD](https://github.com/mac-lucky/ai-lector/actions/workflows/ci.yml/badge.svg)](https://github.com/mac-lucky/ai-lector/actions/workflows/ci.yml)
+[![Platform](https://img.shields.io/badge/platform-amd64%20%7C%20arm64-blue)](https://github.com/mac-lucky/ai-lector/pkgs/container/ai-lector)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-ai-lektor gives a video library a Polish "lektor" track: one flat voice reading
+ai-lector gives a video library a Polish "lektor" track: one flat voice reading
 the Polish subtitles over the original audio, which is turned down under each
 line and back up between them, the way Polish TV has voiced foreign films for
 decades. It runs as a container next to the library, wakes up on a cron
@@ -29,9 +29,9 @@ them (Bazarr is a good source), and one of the TTS backends below. The free
 
 ```yaml
 services:
-  ai-lektor:
-    image: ghcr.io/mac-lucky/ai-lektor:latest
-    container_name: ai-lektor
+  ai-lector:
+    image: ghcr.io/mac-lucky/ai-lector:latest
+    container_name: ai-lector
     restart: unless-stopped
     user: "99:100"
     environment:
@@ -44,8 +44,8 @@ services:
     volumes:
       - /mnt/user/media/movies:/library/movies
       - /mnt/user/media/tv:/library/tv
-      - /mnt/user/appdata/ai-lektor/state:/state
-      - /mnt/user/appdata/ai-lektor/work:/tmp/ai-lektor
+      - /mnt/user/appdata/ai-lector/state:/state
+      - /mnt/user/appdata/ai-lector/work:/tmp/ai-lector
 ```
 
 Try it on one scene before letting it loose on the library (see
@@ -126,7 +126,7 @@ track tagged `language=pol`, title "Lektor AI" (`.ru.lektor.mka` and `rus` with
 `LANGUAGE=ru`, and so on). Jellyfin lists it as an extra
 audio track of the video. The video file is never touched. When the video is
 deleted or renamed, the next run deletes its orphaned sidecar. A sidecar that
-`ai-lektor file` wrote next to a container a run does not voice (`.ts`,
+`ai-lector file` wrote next to a container a run does not voice (`.ts`,
 `.m2ts`, `.mts`, `.webm`, `.mov`, `.mpg`, `.mpeg`, `.wmv`, `.vob`, `.flv`,
 `.ogv`, `.3gp`) stays while that video is there.
 
@@ -143,8 +143,8 @@ library. `RUN_NOW=true` makes one pass and exits, which is handy the first time:
 
 ```sh
 docker run --rm -e RUN_NOW=true -e TTS_BACKEND=edge \
-  -v /mnt/user/media/movies:/library/movies -v /mnt/user/appdata/ai-lektor/state:/state \
-  ghcr.io/mac-lucky/ai-lektor:latest
+  -v /mnt/user/media/movies:/library/movies -v /mnt/user/appdata/ai-lector/state:/state \
+  ghcr.io/mac-lucky/ai-lector:latest
 ```
 
 The container handles `SIGTERM`: the videos being voiced are dropped and wait
@@ -161,7 +161,7 @@ container.
 | `LANGUAGE` | `pl` | Language to voice: `pl`, `ru`, `uk`, `bg`, `lt` or `lv` (see [Other languages](#other-languages)) |
 | `LIBRARY_DIRS` | `/library/movies,/library/tv` | Comma-separated directories to voice |
 | `STATE_DIR` | `/state` | Where `state.json` lives |
-| `WORK_DIR` | `/tmp/ai-lektor` | Scratch space and the clip cache (`clips/`). A video's clips are deleted once its track is written (kept with `KEEP_WORK`); clips of a video that failed stay for the rerun, and any unused for 7 days are deleted at the start of a run. While a video is voiced, its directory here also holds its original track decoded once for the mix (raw float, about 1.4 GB per hour of video), so leave room for `VIDEO_CONCURRENCY` of them. Mount it on a disk rather than leaving it inside the container |
+| `WORK_DIR` | `/tmp/ai-lector` | Scratch space and the clip cache (`clips/`). A video's clips are deleted once its track is written (kept with `KEEP_WORK`); clips of a video that failed stay for the rerun, and any unused for 7 days are deleted at the start of a run. While a video is voiced, its directory here also holds its original track decoded once for the mix (raw float, about 1.4 GB per hour of video), so leave room for `VIDEO_CONCURRENCY` of them. Mount it on a disk rather than leaving it inside the container |
 | `CRON_SCHEDULE` | `0 1 * * *` | When a run starts (5-field cron, container local time; set `TZ`) |
 | `RUN_NOW` | `false` | Make one run now and exit |
 | `RUN_DEADLINE` | `25200` | Seconds after which a run stops starting new videos; `0` for no limit |
@@ -232,7 +232,7 @@ old language's tracks are no longer cleaned up when their video goes. With the
 ## TTS backends
 
 **`http`** is a TTS model on your own GPU, behind an OpenAI-style speech
-endpoint. ai-lektor needs two routes:
+endpoint. ai-lector needs two routes:
 
 - `GET {TTS_URL}/health` answers 2xx when the server is up. A run starts only
   when it does.
@@ -245,7 +245,7 @@ endpoint. ai-lektor needs two routes:
 
 With `TTS_API_KEY` set, both requests carry `Authorization: Bearer <key>`.
 
-ai-lektor applies `TTS_RATE` itself afterwards (ffmpeg `atempo`, pitch kept),
+ai-lector applies `TTS_RATE` itself afterwards (ffmpeg `atempo`, pitch kept),
 so the server is never asked for a speed and changing `TTS_RATE` reuses the
 cached clips. Servers that already speak this protocol, such
 as vLLM-Omni serving a TTS model, work as they are. For a model that is only a
@@ -260,7 +260,7 @@ at the per-character price.
 **`edge`** uses the read-aloud voices of the Edge browser: the same Marek as
 Azure, free and unofficial, so Microsoft can change or close it without
 notice. The service refuses an address that opens many connections in a short
-time, so ai-lektor sends a video's lines in batches of up to 40 per request,
+time, so ai-lector sends a video's lines in batches of up to 40 per request,
 one line each, and cuts the reply into a clip per line halfway through the
 pauses, by the sentence and word timestamps the service sends with the audio.
 A line it cannot place that way (the service split or read it differently)
@@ -279,12 +279,12 @@ it was rejected or failed with the same video and subtitle.
 
 ## Trying one file
 
-`ai-lektor file` voices a single video with the same settings, ignoring the
+`ai-lector file` voices a single video with the same settings, ignoring the
 state. With `--start` it renders only one scene, which is the quick way to
 judge a voice, a rate or the ducking before letting it loose on the library:
 
 ```sh
-docker exec -e TTS_RATE=1.15 ai-lektor ai-lektor file "/library/movies/Film (2024)/Film.mkv" \
+docker exec -e TTS_RATE=1.15 ai-lector ai-lector file "/library/movies/Film (2024)/Film.mkv" \
   --start 600 --length 120 --preview-video /state/preview.mp4
 ```
 
@@ -307,7 +307,7 @@ done with it, so a `file` run that shares a line with one may fail with "clip
 | `--voice NAME` | Override `TTS_VOICE` |
 | `--preview-video PATH` | With `--start`, also write a 720p mp4 of the scene with the lektor track |
 
-`ai-lektor scan [-v]` counts what a run would find (Polish audio already
+`ai-lector scan [-v]` counts what a run would find (Polish audio already
 there, subtitle missing, subtitle unusable, candidates) without any speech;
 `-v` prints why each unusable subtitle is unusable.
 
@@ -315,12 +315,12 @@ there, subtitle missing, subtitle unusable, candidates) without any speech;
 
 ```sh
 go build ./... && go test ./...
-docker build -t ai-lektor .
+docker build -t ai-lector .
 ```
 
 The image is Alpine with ffmpeg and a static Go binary (no cgo; the speech
 detector runs in pure Go). CI tests every push to `master`; a `v*` tag
-publishes `ghcr.io/mac-lucky/ai-lektor` for amd64 and arm64.
+publishes `ghcr.io/mac-lucky/ai-lector` for amd64 and arm64.
 
 ## License
 

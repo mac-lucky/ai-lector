@@ -26,7 +26,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/mac-lucky/ai-lektor/internal/lang"
+	"github.com/mac-lucky/ai-lector/internal/lang"
 )
 
 // Go's \s is ASCII-only; subtitles carry NBSPs, so patterns get the Unicode class.

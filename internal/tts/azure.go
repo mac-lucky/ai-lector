@@ -44,7 +44,7 @@ func (a *azureBackend) Synth(ctx context.Context, text string) ([]byte, error) {
 	req.Header.Set("Ocp-Apim-Subscription-Key", a.s.AzureKey)
 	req.Header.Set("Content-Type", "application/ssml+xml")
 	req.Header.Set("X-Microsoft-OutputFormat", "riff-24khz-16bit-mono-pcm")
-	req.Header.Set("User-Agent", "ai-lektor")
+	req.Header.Set("User-Agent", "ai-lector")
 	resp, err := a.client.Do(req)
 	if err != nil {
 		return nil, err

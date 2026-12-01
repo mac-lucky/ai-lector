@@ -5,7 +5,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/mac-lucky/ai-lektor/internal/vad"
+	"github.com/mac-lucky/ai-lector/internal/vad"
 )
 
 // Pieces handle a subtitle made for another cut of the video: an ad break or

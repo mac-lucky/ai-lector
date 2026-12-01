@@ -1,4 +1,4 @@
-module github.com/mac-lucky/ai-lektor
+module github.com/mac-lucky/ai-lector
 
 go 1.27.3
 

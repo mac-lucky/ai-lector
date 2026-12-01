@@ -1,7 +1,7 @@
 .DS_Store
 
-# go build ./cmd/ai-lektor
-/ai-lektor
+# go build ./cmd/ai-lector
+/ai-lector
 *.test
 *.out
 

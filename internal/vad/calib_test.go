@@ -11,13 +11,13 @@ import (
 )
 
 // Calibration against real episodes, which cannot ship with a public repo.
-// AILEKTOR_CALIB names a directory of 16 kHz mono WAVs; a <stem>.silero.f32
+// AILECTOR_CALIB names a directory of 16 kHz mono WAVs; a <stem>.silero.f32
 // next to a WAV (raw float32 per 10 ms, from onnxruntime) is compared with
 // the Go model.
 func calibDir(t *testing.T) string {
-	dir := os.Getenv("AILEKTOR_CALIB")
+	dir := os.Getenv("AILECTOR_CALIB")
 	if dir == "" {
-		t.Skip("AILEKTOR_CALIB is not set")
+		t.Skip("AILECTOR_CALIB is not set")
 	}
 	return dir
 }

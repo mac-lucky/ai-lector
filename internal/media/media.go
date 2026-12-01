@@ -21,8 +21,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/mac-lucky/ai-lektor/internal/lang"
-	"github.com/mac-lucky/ai-lektor/internal/vad"
+	"github.com/mac-lucky/ai-lector/internal/lang"
+	"github.com/mac-lucky/ai-lector/internal/vad"
 )
 
 // Rate is the sample rate the mixer works at.

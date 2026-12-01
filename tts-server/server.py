@@ -1,6 +1,6 @@
 """OpenAI-style speech endpoint in front of a local TTS model, for the GPU box.
 
-ai-lektor's http backend POSTs {"model", "voice", "input", "response_format"}
+ai-lector's http backend POSTs {"model", "voice", "input", "response_format"}
 to /v1/audio/speech and checks GET /health. Models that ship such a server
 already (Higgs TTS 3 through vllm-omni) need none of this; this file is for
 the ones that are only a Python package.
@@ -14,9 +14,9 @@ one. Each recording is encoded once and reused for every line; editing the
 pair encodes it again.
 
 With TTS_SERVER_TOKEN set, /v1/audio/speech wants `Authorization: Bearer <it>`
-(ai-lektor sends TTS_API_KEY); unset, it is open to anyone who reaches the port.
+(ai-lector sends TTS_API_KEY); unset, it is open to anyone who reaches the port.
 
-TTS_LANGUAGE (default pl) is the language chatterbox speaks; set it to ai-lektor's LANGUAGE.
+TTS_LANGUAGE (default pl) is the language chatterbox speaks; set it to ai-lector's LANGUAGE.
 """
 
 import hmac
@@ -36,7 +36,7 @@ from pydantic import BaseModel
 ENGINE = os.environ.get("TTS_ENGINE", "omnivoice").strip().lower()
 VOICES_DIR = Path(os.environ.get("VOICES_DIR", Path(__file__).parent / "voices"))
 TOKEN = os.environ.get("TTS_SERVER_TOKEN", "").strip()
-# Chatterbox's language, ISO 639-1 like ai-lektor's LANGUAGE; OmniVoice reads the text as it comes.
+# Chatterbox's language, ISO 639-1 like ai-lector's LANGUAGE; OmniVoice reads the text as it comes.
 LANGUAGE = os.environ.get("TTS_LANGUAGE", "pl").strip().lower()
 
 _lock = threading.Lock()  # one GPU, one generation at a time
@@ -111,7 +111,7 @@ def _generate(text, voice):
 
 @asynccontextmanager
 async def _lifespan(app):
-    # Load before serving: a cold load outlasts ai-lektor's 5 s health check.
+    # Load before serving: a cold load outlasts ai-lector's 5 s health check.
     # A failure is left to /health, which reports it and tries again.
     try:
         _load()
@@ -125,7 +125,7 @@ app = FastAPI(lifespan=_lifespan)
 
 @app.get("/health")
 def health():
-    # ai-lektor takes any 2xx as "ready", so a model that cannot load is a 503.
+    # ai-lector takes any 2xx as "ready", so a model that cannot load is a 503.
     if _model is None:
         try:
             with _lock:
@@ -143,7 +143,7 @@ def speech(req: Speech, authorization: str = Header(default="")):
         raise HTTPException(400, "empty input")
     with _lock:
         audio, rate = _generate(req.input, req.voice)
-    # Speed is left to ai-lektor's atempo, which keeps the pitch; most of these
+    # Speed is left to ai-lector's atempo, which keeps the pitch; most of these
     # models have no speed control of their own.
     buf = io.BytesIO()
     sf.write(buf, audio, rate, format="WAV", subtype="PCM_16")

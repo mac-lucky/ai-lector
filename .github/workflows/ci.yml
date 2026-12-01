@@ -23,9 +23,9 @@ jobs:
       security-events: write
       actions: read
     with:
-      app_name: "ai-lektor"
-      ghcr_image: "ghcr.io/mac-lucky/ai-lektor"
-      dockerhub_image: "maclucky/ai-lektor"
+      app_name: "ai-lector"
+      ghcr_image: "ghcr.io/mac-lucky/ai-lector"
+      dockerhub_image: "maclucky/ai-lector"
       push_to_dockerhub: false
       main_branch: "master"
 

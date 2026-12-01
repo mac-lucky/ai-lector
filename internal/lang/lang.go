@@ -1,4 +1,4 @@
-// Package lang describes the languages ai-lektor can voice: how a video's
+// Package lang describes the languages ai-lector can voice: how a video's
 // tracks and subtitle files name them, and which voice reads them.
 package lang
 

@@ -29,7 +29,7 @@ func TestDefaults(t *testing.T) {
 	if !slices.Equal(c.LibraryDirs, []string{"/library/movies", "/library/tv"}) {
 		t.Errorf("LibraryDirs = %v", c.LibraryDirs)
 	}
-	if c.StateDir != "/state" || c.WorkDir != "/tmp/ai-lektor" || c.CronSchedule != DefaultCron {
+	if c.StateDir != "/state" || c.WorkDir != "/tmp/ai-lector" || c.CronSchedule != DefaultCron {
 		t.Errorf("dirs/cron = %q %q %q", c.StateDir, c.WorkDir, c.CronSchedule)
 	}
 	if c.Language != "pl" || c.Lang().Tag != "pol" {

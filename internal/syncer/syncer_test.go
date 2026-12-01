@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/mac-lucky/ai-lektor/internal/subs"
-	"github.com/mac-lucky/ai-lektor/internal/vad"
+	"github.com/mac-lucky/ai-lector/internal/subs"
+	"github.com/mac-lucky/ai-lector/internal/vad"
 )
 
 // episode makes up 25 minutes of dialogue: the speech mask a detector would

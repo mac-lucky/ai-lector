@@ -62,10 +62,10 @@ func TestPercent(t *testing.T) {
 	}
 }
 
-// TestEdgeLive talks to the real service; it runs only with AI_LEKTOR_EDGE_LIVE=1.
+// TestEdgeLive talks to the real service; it runs only with AI_LECTOR_EDGE_LIVE=1.
 func TestEdgeLive(t *testing.T) {
-	if os.Getenv("AI_LEKTOR_EDGE_LIVE") != "1" {
-		t.Skip("set AI_LEKTOR_EDGE_LIVE=1 to call speech.platform.bing.com")
+	if os.Getenv("AI_LECTOR_EDGE_LIVE") != "1" {
+		t.Skip("set AI_LECTOR_EDGE_LIVE=1 to call speech.platform.bing.com")
 	}
 	b := newEdge(Settings{Voice: "pl-PL-MarekNeural", Rate: 1.1, TimeoutSec: 30})
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
@@ -77,7 +77,7 @@ func TestEdgeLive(t *testing.T) {
 	if len(audio) < 2000 {
 		t.Fatalf("only %d bytes of audio", len(audio))
 	}
-	if out := os.Getenv("AI_LEKTOR_EDGE_OUT"); out != "" {
+	if out := os.Getenv("AI_LECTOR_EDGE_OUT"); out != "" {
 		_ = os.WriteFile(out, audio, 0o644)
 	}
 }
@@ -180,10 +180,10 @@ func TestCutMP3OnFrameBoundaries(t *testing.T) {
 }
 
 // TestEdgeBatchLive reads a batch from the real service and checks each clip
-// decodes to speech; it runs only with AI_LEKTOR_EDGE_LIVE=1.
+// decodes to speech; it runs only with AI_LECTOR_EDGE_LIVE=1.
 func TestEdgeBatchLive(t *testing.T) {
-	if os.Getenv("AI_LEKTOR_EDGE_LIVE") != "1" {
-		t.Skip("set AI_LEKTOR_EDGE_LIVE=1 to call speech.platform.bing.com")
+	if os.Getenv("AI_LECTOR_EDGE_LIVE") != "1" {
+		t.Skip("set AI_LECTOR_EDGE_LIVE=1 to call speech.platform.bing.com")
 	}
 	b := newEdge(Settings{Voice: "pl-PL-MarekNeural", Rate: 1.1, TimeoutSec: 60})
 	texts := []string{"Nie wiem, o czym mówisz.", "Phil, daj spokój", "Tom & Jerry", "Mam 12 lat. Dr. Kowalski przyjdzie o 5.", "Ok."}
@@ -198,7 +198,7 @@ func TestEdgeBatchLive(t *testing.T) {
 		if len(c) < 2000 {
 			t.Errorf("clip %d: %d bytes", i, len(c))
 		}
-		if out := os.Getenv("AI_LEKTOR_EDGE_OUT"); out != "" {
+		if out := os.Getenv("AI_LECTOR_EDGE_OUT"); out != "" {
 			_ = os.WriteFile(fmt.Sprintf("%s.%d.mp3", out, i), c, 0o644)
 		}
 	}

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mac-lucky/ai-lektor/internal/config"
+	"github.com/mac-lucky/ai-lector/internal/config"
 )
 
 func TestFolders(t *testing.T) {
@@ -89,8 +89,8 @@ func TestTitleFolder(t *testing.T) {
 // SONARR_URL, SONARR_API_KEY) and checks LIVE_POLISH, a "|"-separated list
 // of folders that must come back as Polish.
 func TestLive(t *testing.T) {
-	if os.Getenv("AI_LEKTOR_ARR_LIVE") == "" {
-		t.Skip("set AI_LEKTOR_ARR_LIVE=1 and the RADARR_/SONARR_ variables")
+	if os.Getenv("AI_LECTOR_ARR_LIVE") == "" {
+		t.Skip("set AI_LECTOR_ARR_LIVE=1 and the RADARR_/SONARR_ variables")
 	}
 	apps := Apps(config.FromEnv())
 	if len(apps) == 0 {

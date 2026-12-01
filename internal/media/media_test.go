@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mac-lucky/ai-lektor/internal/lang"
+	"github.com/mac-lucky/ai-lector/internal/lang"
 )
 
 var pl = lang.Get("pl")

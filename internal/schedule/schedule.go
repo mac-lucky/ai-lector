@@ -9,7 +9,7 @@ import (
 	"math"
 	"unicode/utf8"
 
-	"github.com/mac-lucky/ai-lektor/internal/subs"
+	"github.com/mac-lucky/ai-lector/internal/subs"
 )
 
 // SpeechCPS is the Polish read-aloud pace in characters per second, used to

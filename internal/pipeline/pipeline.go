@@ -18,16 +18,16 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/mac-lucky/ai-lektor/internal/config"
-	"github.com/mac-lucky/ai-lektor/internal/lang"
-	"github.com/mac-lucky/ai-lektor/internal/media"
-	"github.com/mac-lucky/ai-lektor/internal/mix"
-	"github.com/mac-lucky/ai-lektor/internal/normalize"
-	"github.com/mac-lucky/ai-lektor/internal/schedule"
-	"github.com/mac-lucky/ai-lektor/internal/subs"
-	"github.com/mac-lucky/ai-lektor/internal/syncer"
-	"github.com/mac-lucky/ai-lektor/internal/tts"
-	"github.com/mac-lucky/ai-lektor/internal/vad"
+	"github.com/mac-lucky/ai-lector/internal/config"
+	"github.com/mac-lucky/ai-lector/internal/lang"
+	"github.com/mac-lucky/ai-lector/internal/media"
+	"github.com/mac-lucky/ai-lector/internal/mix"
+	"github.com/mac-lucky/ai-lector/internal/normalize"
+	"github.com/mac-lucky/ai-lector/internal/schedule"
+	"github.com/mac-lucky/ai-lector/internal/subs"
+	"github.com/mac-lucky/ai-lector/internal/syncer"
+	"github.com/mac-lucky/ai-lector/internal/tts"
+	"github.com/mac-lucky/ai-lector/internal/vad"
 )
 
 // SidecarSuffix names the lektor track in l written next to a video.
@@ -62,7 +62,7 @@ type Options struct {
 	// or failed with the same inputs would likely spend its early requests on
 	// a track that is never written.
 	WaitForSync bool
-	// ByHand is an `ai-lektor file` run, which may run beside the daemon in
+	// ByHand is an `ai-lector file` run, which may run beside the daemon in
 	// its container. It works in a scratch directory of its own, and releases
 	// its clips, unreadable ones too, without deleting them: clip holds are
 	// per process, so the daemon may be decoding a clip this run thinks no
@@ -148,7 +148,7 @@ func destination(video string, cfg config.Config, opts Options) (string, bool) {
 // decoded for the mix.
 const trackFile = "original.f32"
 
-// byHandDir holds the scratch directories of `ai-lektor file` runs.
+// byHandDir holds the scratch directories of `ai-lector file` runs.
 const byHandDir = "file"
 
 // RemoveTracks deletes decoded tracks a killed run left in the work

@@ -13,7 +13,7 @@ import (
 
 	"github.com/robfig/cron/v3"
 
-	"github.com/mac-lucky/ai-lektor/internal/lang"
+	"github.com/mac-lucky/ai-lector/internal/lang"
 )
 
 // DefaultCron runs the library pass at 01:00 every night.
@@ -90,7 +90,7 @@ func FromEnv() Config {
 
 		LibraryDirs:      envList("LIBRARY_DIRS", []string{"/library/movies", "/library/tv"}),
 		StateDir:         envString("STATE_DIR", "/state"),
-		WorkDir:          envString("WORK_DIR", "/tmp/ai-lektor"),
+		WorkDir:          envString("WORK_DIR", "/tmp/ai-lector"),
 		CronSchedule:     envCron("CRON_SCHEDULE", DefaultCron),
 		RunNow:           envBool("RUN_NOW", false),
 		RunDeadline:      envInt("RUN_DEADLINE", 25200, 0),

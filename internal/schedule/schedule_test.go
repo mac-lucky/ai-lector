@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mac-lucky/ai-lektor/internal/subs"
+	"github.com/mac-lucky/ai-lector/internal/subs"
 )
 
 func TestLineStartsAfterTheActor(t *testing.T) {
