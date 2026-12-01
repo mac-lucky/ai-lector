@@ -1,6 +1,6 @@
-<img src="icon.svg" width="96" align="right" alt="">
-
 # ai-lector
+
+<img src="icon.svg" width="96" align="right" alt="">
 
 [![GitHub Release](https://img.shields.io/github/v/release/mac-lucky/ai-lector)](https://github.com/mac-lucky/ai-lector/releases)
 [![CI/CD](https://github.com/mac-lucky/ai-lector/actions/workflows/ci.yml/badge.svg)](https://github.com/mac-lucky/ai-lector/actions/workflows/ci.yml)
