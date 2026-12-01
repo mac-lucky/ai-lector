@@ -1,0 +1,18 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "github>mac-lucky/actions-shared-workflows"
+  ],
+  "packageRules": [
+    {
+      "description": "FROM golang:${GO_VERSION} is owned by the preset's ARG GO_VERSION regex manager. The dockerfile manager also extracts it but cannot find the interpolated tag to replace.",
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "matchDepNames": [
+        "golang"
+      ],
+      "enabled": false
+    }
+  ]
+}

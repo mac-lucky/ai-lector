@@ -1,0 +1,37 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci-cd:
+    # Pushes to master build and test; a v* tag also publishes the image and
+    # cuts the GitHub Release.
+    uses: mac-lucky/actions-shared-workflows/.github/workflows/go-cicd-reusable.yml@master
+    permissions:
+      contents: write
+      packages: write
+      security-events: write
+      actions: read
+    with:
+      app_name: "ai-lektor"
+      ghcr_image: "ghcr.io/mac-lucky/ai-lektor"
+      dockerhub_image: "maclucky/ai-lektor"
+      push_to_dockerhub: false
+      main_branch: "master"
+
+      enable_go_tests: true
+      go_test_args: "-race"
+
+      # No container smoke test: the daemon has no HTTP endpoint to probe.
+      enable_container_tests: false
+      enable_kubernetes_tests: false

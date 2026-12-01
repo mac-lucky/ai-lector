@@ -1,0 +1,17 @@
+.DS_Store
+
+# go build ./cmd/ai-lektor
+/ai-lektor
+*.test
+*.out
+
+# tts-server/ (Python, uv)
+.venv/
+__pycache__/
+.pytest_cache/
+
+# local runs and previews
+/work/
+*.wav
+*.mka
+*.mp4

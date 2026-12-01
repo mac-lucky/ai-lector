@@ -1,0 +1,35 @@
+[project]
+name = "ai-lektor-tts-server"
+version = "0.1.0"
+description = "OpenAI-style /v1/audio/speech in front of a local TTS model, for ai-lektor's http backend"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "soundfile",
+    "numpy",
+    "torch>=2.8",
+    "torchaudio>=2.8",
+]
+
+[project.optional-dependencies]
+omnivoice = ["omnivoice"]
+chatterbox = ["chatterbox-tts>=0.1.7"]
+
+[tool.uv]
+package = false
+# The engines pin different transformers releases (omnivoice >=5.3, chatterbox-tts 5.2.0), so
+# each extra gets its own environment: set UV_PROJECT_ENVIRONMENT per engine.
+conflicts = [[{ extra = "omnivoice" }, { extra = "chatterbox" }]]
+# chatterbox-tts pins torch 2.6.0, which has no Blackwell (sm_120) kernels.
+override-dependencies = ["torch>=2.8", "torchaudio>=2.8"]
+
+# CUDA 12.8 wheels: the first ones built for Blackwell (RTX 50xx, sm_120).
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+torchaudio = { index = "pytorch-cu128" }
