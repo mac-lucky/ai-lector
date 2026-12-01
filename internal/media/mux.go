@@ -9,17 +9,14 @@ import (
 	"time"
 )
 
-// How a lektor track is tagged, wherever one is written.
-const (
-	LektorLanguage = "pol"
-	LektorTitle    = "Lektor AI"
-)
+// LektorTitle names a lektor track, wherever one is written.
+const LektorTitle = "Lektor AI"
 
 // LektorTags is the ffmpeg arguments that tag stream spec (e.g. "a:2") of
-// output dst as the lektor track.
-func LektorTags(spec, dst string) []string {
+// output dst as the lektor track, in language tag (ISO 639-2, e.g. "pol").
+func LektorTags(spec, dst, tag string) []string {
 	key := "-metadata:s:" + spec
-	args := []string{key, "language=" + LektorLanguage, key, "title=" + LektorTitle}
+	args := []string{key, "language=" + tag, key, "title=" + LektorTitle}
 	// The MP4 muxer drops a stream title; players read the handler name instead.
 	switch strings.ToLower(filepath.Ext(dst)) {
 	case ".mp4", ".m4v", ".m4a", ".mov":
@@ -29,17 +26,17 @@ func LektorTags(spec, dst string) []string {
 }
 
 // Remux writes dst: every stream of video, copied, plus track's audio as the
-// last audio stream, not default and tagged as the lektor. info is video's
-// Probe result. dst is removed on failure; renaming it over video is the
-// caller's move.
-func Remux(ctx context.Context, video, track, dst string, info *Info) error {
+// last audio stream, not default and tagged as the lektor in language tag.
+// info is video's Probe result. dst is removed on failure; renaming it over
+// video is the caller's move.
+func Remux(ctx context.Context, video, track, dst, tag string, info *Info) error {
 	a := fmt.Sprintf("a:%d", len(info.streams("audio")))
 	args := []string{
 		"-v", "error", "-y", "-i", video, "-i", track,
 		"-map", "0", "-map", "1:a", "-c", "copy",
 		"-disposition:" + a, "0",
 	}
-	args = append(args, LektorTags(a, dst)...)
+	args = append(args, LektorTags(a, dst, tag)...)
 	if _, err := run(ctx, 2*time.Hour, "ffmpeg", append(args, dst)...); err != nil {
 		_ = os.Remove(dst)
 		return err

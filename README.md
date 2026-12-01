@@ -14,6 +14,9 @@ decades. It runs as a container next to the library, wakes up on a cron
 schedule, and voices every video that has Polish subtitles but no Polish audio.
 The speech itself comes from a text-to-speech engine: a local model on a GPU
 box behind an OpenAI-style HTTP endpoint, or Microsoft's Polish neural voices.
+Other countries voice films the same way, so `LANGUAGE` switches it to
+Russian, Ukrainian, Bulgarian, Lithuanian or Latvian (see
+[Other languages](#other-languages)).
 
 The track goes into a sidecar file next to the video, so the video itself is
 never touched. Jellyfin, for one, offers it as an extra audio track.
@@ -50,6 +53,8 @@ Try it on one scene before letting it loose on the library (see
 your library holds Polish films: their audio is often not tagged as Polish.
 
 ## How it decides what to voice
+
+Polish below stands for whatever `LANGUAGE` is set to.
 
 Each run walks `LIBRARY_DIRS` (`.mkv`, `.mp4`, `.m4v`, `.avi`; hidden and `@`
 directories are left out) and, for every video not modified in the last hour
@@ -117,7 +122,8 @@ the library waits for the next one.
 ## What it writes
 
 By default a sidecar next to the video, `<video stem>.pl.lektor.mka`: one AAC
-track tagged `language=pol`, title "Lektor AI". Jellyfin lists it as an extra
+track tagged `language=pol`, title "Lektor AI" (`.ru.lektor.mka` and `rus` with
+`LANGUAGE=ru`, and so on). Jellyfin lists it as an extra
 audio track of the video. The video file is never touched. When the video is
 deleted or renamed, the next run deletes its orphaned sidecar. A sidecar that
 `ai-lektor file` wrote next to a container a run does not voice (`.ts`,
@@ -152,6 +158,7 @@ container.
 
 | Variable | Default | Meaning |
 |---|---|---|
+| `LANGUAGE` | `pl` | Language to voice: `pl`, `ru`, `uk`, `bg`, `lt` or `lv` (see [Other languages](#other-languages)) |
 | `LIBRARY_DIRS` | `/library/movies,/library/tv` | Comma-separated directories to voice |
 | `STATE_DIR` | `/state` | Where `state.json` lives |
 | `WORK_DIR` | `/tmp/ai-lektor` | Scratch space and the clip cache (`clips/`). A video's clips are deleted once its track is written (kept with `KEEP_WORK`); clips of a video that failed stay for the rerun, and any unused for 7 days are deleted at the start of a run. While a video is voiced, its directory here also holds its original track decoded once for the mix (raw float, about 1.4 GB per hour of video), so leave room for `VIDEO_CONCURRENCY` of them. Mount it on a disk rather than leaving it inside the container |
@@ -163,7 +170,7 @@ container.
 | `TTS_URL` | | `http` backend base URL, serving `/health` and `/v1/audio/speech` |
 | `TTS_API_KEY` | | Bearer token sent to `TTS_URL`, for a server that wants one (`tts-server/` with `TTS_SERVER_TOKEN`); `TTS_API_KEY_FILE` reads it from a file. Not part of the clip cache key |
 | `TTS_MODEL` | | Sent as `model` to the `http` backend |
-| `TTS_VOICE` | `pl-PL-MarekNeural` | Voice name; for `http`, whatever the server accepts |
+| `TTS_VOICE` | the language's voice | Voice name, `pl-PL-MarekNeural` for Polish (see [Other languages](#other-languages)); for `http`, whatever the server accepts |
 | `TTS_RATE` | `1.0` | Speaking rate, 0.5 to 2.0; a lektor reads a little faster than a TTS default |
 | `TTS_CONCURRENCY` | `4` | Requests in flight across all videos: lines, or with `edge` batches of up to 40 lines |
 | `TTS_TIMEOUT` | `120` | Seconds per synthesis request |
@@ -172,7 +179,7 @@ container.
 | `LLM_URL` | | Optional OpenAI-compatible chat endpoint (base URL, e.g. `http://llm:8080/v1`) that rewrites lines for reading aloud and shortens the ones that do not fit |
 | `LLM_MODEL` | | Model name for `LLM_URL`; both must be set to use it |
 | `LLM_API_KEY` | | Bearer token for `LLM_URL`; `LLM_API_KEY_FILE` reads it from a file |
-| `RADARR_URL` | | Radarr base URL (e.g. `http://radarr:7878`), asked for the films whose original language is Polish |
+| `RADARR_URL` | | Radarr base URL (e.g. `http://radarr:7878`), asked for the films whose original language is the one voiced |
 | `RADARR_API_KEY` | | Radarr API key; `RADARR_API_KEY_FILE` reads it from a file |
 | `SONARR_URL` | | Sonarr base URL (e.g. `http://sonarr:8989`), asked the same for series |
 | `SONARR_API_KEY` | | Sonarr API key; `SONARR_API_KEY_FILE` reads it from a file |
@@ -190,6 +197,37 @@ container.
 
 Use the `_FILE` forms for keys in a compose file: the value then stays out of
 the container's environment, `docker inspect` and a printed compose config.
+
+## Other languages
+
+`LANGUAGE` picks the language a container voices. It decides which subtitle
+files and tracks count (`Film.ru.srt`, a track tagged `rus`), which audio means
+the video needs nothing, which titles Radarr and Sonarr report as made in that
+language, the code page of old subtitles that are not UTF-8, the default voice,
+and the name and tag of the track written.
+
+| `LANGUAGE` | Language | Track tag | Default voice | Old subtitles |
+|---|---|---|---|---|
+| `pl` | Polish | `pol` | `pl-PL-MarekNeural` | Windows-1250 |
+| `ru` | Russian | `rus` | `ru-RU-SvetlanaNeural` | Windows-1251 |
+| `uk` | Ukrainian | `ukr` | `uk-UA-OstapNeural` | Windows-1251 |
+| `bg` | Bulgarian | `bul` | `bg-BG-BorislavNeural` | Windows-1251 |
+| `lt` | Lithuanian | `lit` | `lt-LT-LeonasNeural` | Windows-1257 |
+| `lv` | Latvian | `lav` | `lv-LV-NilsNeural` | Windows-1257 |
+
+Every default voice is male except the Russian one: the free `edge` service
+refuses `ru-RU-DmitryNeural`. `TTS_VOICE` picks any other voice.
+
+Polish gets the most care: its symbols and abbreviations (`5 %`, `dr`, `np.`)
+are spelled out before synthesis and its subtitle-site ads are recognised.
+The other languages leave symbols to the voice, which reads most of them
+right, and an `LLM_URL` rewrite works in all of them.
+
+To voice two languages, run two containers with their own `LANGUAGE` and
+`STATE_DIR`; their tracks have different names, so they do not collide. Keep
+one `STATE_DIR` per language: after `LANGUAGE` changes on an existing one, the
+old language's tracks are no longer cleaned up when their video goes. With the
+`http` backend and `tts-server/`, set its `TTS_LANGUAGE` to the same code.
 
 ## TTS backends
 

@@ -567,3 +567,15 @@ func TestBatchesThatNeverCutStopEarly(t *testing.T) {
 		t.Fatalf("%d lines read alone, want all %d", len(n.calls), len(texts))
 	}
 }
+
+func TestAzureLocaleFollowsTheVoice(t *testing.T) {
+	for voice, want := range map[string]string{
+		"pl-PL-MarekNeural":  "pl-PL",
+		"ru-RU-DmitryNeural": "ru-RU",
+		"marek":              "en-US",
+	} {
+		if got := locale(voice); got != want {
+			t.Errorf("locale(%q) = %q, want %q", voice, got, want)
+		}
+	}
+}

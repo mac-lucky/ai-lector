@@ -23,6 +23,7 @@ import (
 
 	"github.com/mac-lucky/ai-lektor/internal/arr"
 	"github.com/mac-lucky/ai-lektor/internal/config"
+	"github.com/mac-lucky/ai-lektor/internal/lang"
 	"github.com/mac-lucky/ai-lektor/internal/media"
 	"github.com/mac-lucky/ai-lektor/internal/normalize"
 	"github.com/mac-lucky/ai-lektor/internal/pipeline"
@@ -56,9 +57,9 @@ const timeLayout = "2006-01-02T15:04:05"
 // Test seams.
 var (
 	process         = pipeline.Process
-	polishFolders   = arr.PolishFolders
-	sidecarSubtitle = func(video string) string {
-		return media.SidecarSubtitleIn(video, listings.read(filepath.Dir(video)))
+	originalFolders = arr.Folders
+	sidecarSubtitle = func(video string, l lang.Language) string {
+		return media.SidecarSubtitleIn(video, listings.read(filepath.Dir(video)), l)
 	}
 )
 
@@ -163,9 +164,13 @@ func walk(dirs []string) (videos []string, listed map[string]bool, whole bool) {
 	return videos, listed, whole
 }
 
-// Orphans lists the lektor tracks whose video is gone, for example after an
-// upgrade renamed it.
-func Orphans(dirs []string) []string {
+// Orphans lists the lektor tracks in l whose video is gone, for example after
+// an upgrade renamed it.
+//
+// shortcut: only tracks in l are looked at, so after LANGUAGE changes on one
+// STATE_DIR the old language's tracks stay; README says to use a new STATE_DIR.
+func Orphans(dirs []string, l lang.Language) []string {
+	suffix := pipeline.SidecarSuffix(l)
 	var out []string
 	for _, root := range dirs {
 		_ = eachDir(root, func(dir string, entries []os.DirEntry) {
@@ -180,7 +185,7 @@ func Orphans(dirs []string) []string {
 				if e.IsDir() {
 					continue
 				}
-				if strings.HasSuffix(name, pipeline.SidecarSuffix) && !stems[strings.TrimSuffix(name, pipeline.SidecarSuffix)] {
+				if strings.HasSuffix(name, suffix) && !stems[strings.TrimSuffix(name, suffix)] {
 					out = append(out, filepath.Join(dir, name))
 				} else if staleTemp(e) {
 					out = append(out, filepath.Join(dir, name))
@@ -191,19 +196,19 @@ func Orphans(dirs []string) []string {
 	return out
 }
 
-// Fingerprint changes when the video or its sidecar subtitle does.
-func Fingerprint(video string) (string, error) {
+// Fingerprint changes when the video or its sidecar subtitle in l does.
+func Fingerprint(video string, l lang.Language) (string, error) {
 	st, err := os.Stat(video)
 	if err != nil {
 		return "", err
 	}
-	return fingerprint(video, st), nil
+	return fingerprint(video, st, l), nil
 }
 
 // fingerprint is Fingerprint of a video already stat'ed as st.
-func fingerprint(video string, st os.FileInfo) string {
+func fingerprint(video string, st os.FileInfo, l lang.Language) string {
 	key := fmt.Sprintf("%d:%d", st.Size(), st.ModTime().Unix())
-	if side := sidecarSubtitle(video); side != "" {
+	if side := sidecarSubtitle(video, l); side != "" {
 		if sst, err := os.Stat(side); err == nil {
 			key += fmt.Sprintf("|%s:%d", filepath.Base(side), sst.ModTime().Unix())
 		}
@@ -359,13 +364,14 @@ func RunOnce(ctx context.Context, cfg config.Config, backend tts.Backend, llm *n
 		slog.Info("TTS backend is not reachable, nothing to do this run", "backend", backend.Name())
 		return
 	}
-	polish, err := polishFolders(ctx, arr.Apps(cfg))
+	l := cfg.Lang()
+	native, err := originalFolders(ctx, arr.Apps(cfg), l.Name)
 	if err != nil {
 		// Without it an untagged Polish film would get a lektor over its own dialogue.
-		slog.Warn("cannot ask which titles are Polish productions, nothing to do this run", "err", err)
+		slog.Warn("cannot ask which titles are "+l.Name+" productions, nothing to do this run", "err", err)
 		return
 	}
-	for _, orphan := range Orphans(cfg.LibraryDirs) {
+	for _, orphan := range Orphans(cfg.LibraryDirs, l) {
 		slog.Info("removing lektor track with no video", "path", orphan)
 		if err := os.Remove(orphan); err != nil && !errors.Is(err, os.ErrNotExist) {
 			slog.Warn("cannot remove lektor track", "path", orphan, "err", err)
@@ -385,7 +391,7 @@ func RunOnce(ctx context.Context, cfg config.Config, backend tts.Backend, llm *n
 		defer cancel()
 	}
 	r := &run{cfg: cfg, backend: tts.Limit(backend, cfg.TTSConcurrency), llm: llm, state: LoadState(cfg.StateDir), stop: stopFeed,
-		polish: polish, asked: len(arr.Apps(cfg)) > 0}
+		native: native, asked: len(arr.Apps(cfg)) > 0}
 	todo := make(chan string)
 	var wg sync.WaitGroup
 	for range max(cfg.VideoConcurrency, 1) {
@@ -393,7 +399,7 @@ func RunOnce(ctx context.Context, cfg config.Config, backend tts.Backend, llm *n
 			for video := range todo {
 				// Checked here rather than when queued, so the quiet
 				// period and fingerprint are fresh when the work starts.
-				if feed.Err() != nil || r.polishProduction(video) {
+				if feed.Err() != nil || r.nativeProduction(video) {
 					continue
 				}
 				if it, ok := r.due(video); ok {
@@ -432,8 +438,8 @@ type run struct {
 	backend tts.Backend
 	llm     *normalize.LLM
 	stop    context.CancelFunc // ends the feed
-	polish  map[string]bool    // title folders Radarr or Sonarr list as Polish productions
-	asked   bool               // Radarr or Sonarr were asked, so polish is current
+	native  map[string]bool    // title folders Radarr or Sonarr list as made in the language voiced
+	asked   bool               // Radarr or Sonarr were asked, so native is current
 
 	mu          sync.Mutex
 	state       *State
@@ -467,9 +473,9 @@ func (r *run) due(video string) (item, bool) {
 		// Sonarr or Radarr may still be copying it in; next run.
 		return item{}, false
 	}
-	key := fingerprint(video, st)
+	key := fingerprint(video, st, r.cfg.Lang())
 	sidecar := r.cfg.OutputMode != "remux"
-	adopt := r.state.recovering && sidecar && voicedBefore(video)
+	adopt := r.state.recovering && sidecar && voicedBefore(video, r.cfg.Lang())
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	prev, seen := r.state.Items[video]
@@ -478,43 +484,47 @@ func (r *run) due(video string) (item, bool) {
 		r.state.Record(video, key, StatusDone, now, "", nil)
 		return item{}, false
 	}
-	// polishProduction let it through, so a title listed as Polish before no
+	// nativeProduction let it through, so a title listed as Polish before no
 	// longer is (a fixed original language, say): voice it now. Without the
 	// lookup configured the old verdict stands.
-	wasPolish := r.asked && prev.Status == StatusSkipped && prev.Reason == reasonPolish
-	if !wasPolish && !r.state.Due(video, key, now) && !(sidecar && prev.Status == StatusDone && !exists(pipeline.SidecarPath(video))) {
+	wasNative := r.asked && prev.Status == StatusSkipped && prev.Reason == reasonNative(r.cfg.Lang())
+	if !wasNative && !r.state.Due(video, key, now) && !(sidecar && prev.Status == StatusDone && !exists(pipeline.SidecarPath(video, r.cfg.Lang()))) {
 		return item{}, false
 	}
 	return item{video: video, key: key, now: now, prev: prev, seen: seen}, true
 }
 
-// reasonPolish is the skip reason of a Polish production, matched in the
-// state: keep it unchanged.
-const reasonPolish = "polish production (radarr/sonarr)"
+// reasonNative is the skip reason of a production made in l, matched in the
+// state: keep it unchanged ("polish production (radarr/sonarr)" for Polish).
+func reasonNative(l lang.Language) string {
+	return strings.ToLower(l.Name) + " production (radarr/sonarr)"
+}
 
-// polishProduction says whether the video's title is a Polish production.
+// nativeProduction says whether the video's title was made in the language
+// voiced (a Polish film, voicing Polish).
 // Such a video is recorded as skipped, and a lektor track voiced before
 // Radarr and Sonarr were asked (its audio carried no language) is deleted.
-func (r *run) polishProduction(video string) bool {
-	if !r.polish[arr.TitleFolder(video, r.cfg.LibraryDirs)] {
+func (r *run) nativeProduction(video string) bool {
+	l := r.cfg.Lang()
+	if !r.native[arr.TitleFolder(video, r.cfg.LibraryDirs)] {
 		return false
 	}
 	if r.cfg.OutputMode != "remux" {
-		if err := os.Remove(pipeline.SidecarPath(video)); err == nil {
-			slog.Info("removed the lektor track of a Polish production", "video", filepath.Base(video))
+		if err := os.Remove(pipeline.SidecarPath(video, l)); err == nil {
+			slog.Info("removed the lektor track of a "+l.Name+" production", "video", filepath.Base(video))
 		}
 	}
-	key, err := Fingerprint(video)
+	key, err := Fingerprint(video, l)
 	if err != nil {
 		return true
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if prev, ok := r.state.Items[video]; ok && prev.Key == key && prev.Status == StatusSkipped && prev.Reason == reasonPolish {
+	if prev, ok := r.state.Items[video]; ok && prev.Key == key && prev.Status == StatusSkipped && prev.Reason == reasonNative(l) {
 		return true
 	}
-	slog.Info("skipped", "video", filepath.Base(video), "reason", reasonPolish)
-	r.state.Record(video, key, StatusSkipped, time.Now(), reasonPolish, nil)
+	slog.Info("skipped", "video", filepath.Base(video), "reason", reasonNative(l))
+	r.state.Record(video, key, StatusSkipped, time.Now(), reasonNative(l), nil)
 	return true
 }
 
@@ -528,7 +538,7 @@ func (r *run) voice(ctx context.Context, it item) {
 	// A new release or subtitle that cannot be voiced must not keep the
 	// old release's lektor track: it would play out of sync.
 	if err != nil && r.cfg.OutputMode != "remux" && it.seen && it.prev.Key != it.key {
-		if rmErr := os.Remove(pipeline.SidecarPath(it.video)); rmErr == nil {
+		if rmErr := os.Remove(pipeline.SidecarPath(it.video, r.cfg.Lang())); rmErr == nil {
 			slog.Info("removed the lektor track of the previous release", "video", filepath.Base(it.video))
 		}
 	}
@@ -662,13 +672,13 @@ var QuietPeriod = time.Hour
 const maxTTSFailures = 3
 
 // voicedBefore says the video's lektor track was written after the video and
-// its sidecar subtitle last changed.
-func voicedBefore(video string) bool {
-	track, err := os.Stat(pipeline.SidecarPath(video))
+// its sidecar subtitle in l last changed.
+func voicedBefore(video string, l lang.Language) bool {
+	track, err := os.Stat(pipeline.SidecarPath(video, l))
 	if err != nil {
 		return false
 	}
-	for _, p := range []string{video, sidecarSubtitle(video)} {
+	for _, p := range []string{video, sidecarSubtitle(video, l)} {
 		if p == "" {
 			continue
 		}

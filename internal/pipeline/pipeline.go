@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/mac-lucky/ai-lektor/internal/config"
+	"github.com/mac-lucky/ai-lektor/internal/lang"
 	"github.com/mac-lucky/ai-lektor/internal/media"
 	"github.com/mac-lucky/ai-lektor/internal/mix"
 	"github.com/mac-lucky/ai-lektor/internal/normalize"
@@ -29,8 +30,8 @@ import (
 	"github.com/mac-lucky/ai-lektor/internal/vad"
 )
 
-// SidecarSuffix names the lektor track written next to a video.
-const SidecarSuffix = ".pl.lektor.mka"
+// SidecarSuffix names the lektor track in l written next to a video.
+func SidecarSuffix(l lang.Language) string { return "." + l.Code + ".lektor.mka" }
 
 // SkipError: nothing to do for this video by design (it has Polish audio, for one).
 type SkipError struct{ Reason string }
@@ -98,9 +99,9 @@ func (r *Report) setSync(s syncer.Report) {
 	r.SyncScale, r.SyncPieces, r.SyncDetails = s.Scale, s.Pieces, s.Details
 }
 
-// SidecarPath is where the lektor track of a video goes.
-func SidecarPath(video string) string {
-	return strings.TrimSuffix(video, filepath.Ext(video)) + SidecarSuffix
+// SidecarPath is where the lektor track in l of a video goes.
+func SidecarPath(video string, l lang.Language) string {
+	return strings.TrimSuffix(video, filepath.Ext(video)) + SidecarSuffix(l)
 }
 
 // previewPath is where a preview goes when no Out is given. It is not the
@@ -139,7 +140,7 @@ func destination(video string, cfg config.Config, opts Options) (string, bool) {
 	case cfg.OutputMode == "remux":
 		return video, true
 	default:
-		return SidecarPath(video), false
+		return SidecarPath(video, cfg.Lang()), false
 	}
 }
 
@@ -195,7 +196,7 @@ func Process(ctx context.Context, video string, cfg config.Config, backend tts.B
 }
 
 // Subject is a video that passed Check: its probe, the index among audio
-// streams of the track to voice over, and its Polish subtitle.
+// streams of the track to voice over, and its subtitle in the language voiced.
 type Subject struct {
 	Info   *media.Info
 	Audio  int
@@ -209,30 +210,30 @@ type Subject struct {
 // Check runs the cheap tests that decide whether a video can be voiced, up to
 // the subtitle's sanity check, and returns a SkipError or RejectError when it
 // cannot. With work == "" an embedded subtitle is found but not extracted
-// (that reads the whole file), and Cues stays nil.
-func Check(ctx context.Context, video, work string) (*Subject, error) {
+// (that reads the whole file), and Cues stays nil. l is the language voiced.
+func Check(ctx context.Context, video, work string, l lang.Language) (*Subject, error) {
 	info, err := media.Probe(ctx, video)
 	if err != nil {
 		return nil, fmt.Errorf("probe: %w", err)
 	}
-	if info.HasPolishAudio() {
-		return nil, &SkipError{"already has Polish audio"}
+	if info.HasAudioIn(l) {
+		return nil, &SkipError{"already has " + l.Name + " audio"}
 	}
-	aidx := info.OriginalAudio()
+	aidx := info.OriginalAudio(l)
 	if aidx < 0 {
 		return nil, &SkipError{"no audio track to put a lektor over"}
 	}
 	subj := &Subject{Info: info, Audio: aidx}
-	if side := media.SidecarSubtitle(video); side != "" {
-		cues, err := readSRT(side)
+	if side := media.SidecarSubtitle(video, l); side != "" {
+		cues, err := readSRT(side, l)
 		if err != nil {
 			return nil, err
 		}
 		subj.Cues, subj.Source = cues, filepath.Base(side)
 	} else {
-		idx := info.EmbeddedPolishSubtitle()
+		idx := info.EmbeddedSubtitle(l)
 		if idx < 0 {
-			return nil, &SkipError{"no Polish subtitle"}
+			return nil, &SkipError{"no " + l.Name + " subtitle"}
 		}
 		subj.Source = fmt.Sprintf("embedded subtitle #%d", idx)
 		if work == "" {
@@ -242,7 +243,7 @@ func Check(ctx context.Context, video, work string) (*Subject, error) {
 		if err := media.ExtractSubtitle(ctx, video, idx, dst); err != nil {
 			return nil, fmt.Errorf("extract subtitle #%d: %w", idx, err)
 		}
-		if subj.Cues, err = readSRT(dst); err != nil {
+		if subj.Cues, err = readSRT(dst, l); err != nil {
 			return nil, err
 		}
 	}
@@ -269,12 +270,13 @@ func gate(cues []subs.Cue, info *media.Info, source string) (int, error) {
 	return dropped, nil
 }
 
-func readSRT(path string) ([]subs.Cue, error) {
+// readSRT reads a subtitle file; l gives the code page of one that is not UTF-8.
+func readSRT(path string, l lang.Language) ([]subs.Cue, error) {
 	data, err := os.ReadFile(path) // #nosec G304 -- a subtitle next to the video, or one we extracted
 	if err != nil {
 		return nil, err
 	}
-	return subs.ParseSRT(data), nil
+	return subs.ParseSRT(data, l.Charset), nil
 }
 
 func process(ctx context.Context, video string, cfg config.Config, backend tts.Backend, llm *normalize.LLM, opts Options, work string) (_ *Result, err error) {
@@ -288,14 +290,14 @@ func process(ctx context.Context, video string, cfg config.Config, backend tts.B
 	if opts.preview() {
 		checkWork = work
 	}
-	subj, err := Check(ctx, video, checkWork)
+	subj, err := Check(ctx, video, checkWork, cfg.Lang())
 	if err != nil {
 		return nil, err
 	}
 	info, aidx, cues, source := subj.Info, subj.Audio, subj.Cues, subj.Source
 	var embedded media.Subtitle
 	if cues == nil {
-		embedded = media.Subtitle{Index: info.EmbeddedPolishSubtitle(), Out: filepath.Join(work, embeddedFile)}
+		embedded = media.Subtitle{Index: info.EmbeddedSubtitle(cfg.Lang()), Out: filepath.Join(work, embeddedFile)}
 	}
 	report := Report{Subtitle: source, PastEnd: subj.Dropped}
 	target, inPlace := destination(video, cfg, opts)
@@ -318,7 +320,7 @@ func process(ctx context.Context, video string, cfg config.Config, backend tts.B
 	if llm == nil && !opts.WaitForSync && embedded.Out == "" {
 		// Not the lines past the end: the sync drops most of them.
 		inside, _ := subs.Overrun(cues, info.Duration())
-		_, texts := readable(inside)
+		_, texts := readable(inside, cfg.Language)
 		early = startEarly(ctx, backend, texts, ClipsDir(cfg), cfg.TTSConcurrency)
 		// Rejected or failed: the clips stay, for a rerun with the same lines.
 		defer early.finish(false)
@@ -332,7 +334,7 @@ func process(ctx context.Context, video string, cfg config.Config, backend tts.B
 		return nil, fmt.Errorf("decode speech: %w", err)
 	}
 	if embedded.Out != "" {
-		if cues, err = readSRT(embedded.Out); err != nil {
+		if cues, err = readSRT(embedded.Out, cfg.Lang()); err != nil {
 			return nil, err
 		}
 		if report.PastEnd, err = gate(cues, info, source); err != nil {
@@ -349,7 +351,7 @@ func process(ctx context.Context, video string, cfg config.Config, backend tts.B
 		aligned, r := syncer.Align(shift(cues, -start), mask)
 		// A preview window says little about the whole file: report, never reject.
 		if !opts.preview() && !syncer.Acceptable(r, cfg.MinSyncScore) {
-			fixed, fr, ok := viaEnglish(video, cues, mask, cfg.MinSyncScore)
+			fixed, fr, ok := viaEnglish(video, cues, mask, cfg.MinSyncScore, cfg.Lang())
 			if !ok {
 				return nil, &RejectError{fmt.Sprintf("%s does not line up with the speech (score %.3f, %s)", source, r.Score, r.Method)}
 			}
@@ -368,7 +370,7 @@ func process(ctx context.Context, video string, cfg config.Config, backend tts.B
 	report.VoiceRMS = round3(voiceRMS)
 	pcm = nil // up to a few hundred MB for a film; not needed past this point
 
-	cues, texts := readable(cues)
+	cues, texts := readable(cues, cfg.Language)
 	if llm != nil {
 		if rewritten := llm.Rewrite(ctx, texts, schedule.CharLimits(cues, texts, cfg.MaxTempo)); len(rewritten) == len(texts) {
 			texts = rewritten
@@ -443,6 +445,7 @@ func process(ctx context.Context, video string, cfg config.Config, backend tts.B
 	err = mix.Render(ctx, mix.Options{
 		Track:    track,
 		Out:      tmp,
+		Tag:      cfg.Lang().Tag,
 		Duck:     cfg.DuckGain,
 		Ramp:     cfg.Ramp,
 		VoiceRMS: voiceRMS,
@@ -453,7 +456,7 @@ func process(ctx context.Context, video string, cfg config.Config, backend tts.B
 		return nil, fmt.Errorf("render: %w", err)
 	}
 	if inPlace {
-		err = remux(ctx, video, tmp, before)
+		err = remux(ctx, video, tmp, cfg.Lang().Tag, before)
 	} else {
 		err = os.Rename(tmp, target)
 	}
@@ -471,11 +474,11 @@ func process(ctx context.Context, video string, cfg config.Config, backend tts.B
 
 // readable cleans the cues for reading aloud and returns them with the text
 // each one is read as (empty for a line Rules leaves nothing of).
-func readable(cues []subs.Cue) ([]subs.Cue, []string) {
+func readable(cues []subs.Cue, code string) ([]subs.Cue, []string) {
 	cues = subs.Clean(cues)
 	texts := make([]string, len(cues))
 	for i, c := range cues {
-		texts[i] = normalize.Rules(c.Text)
+		texts[i] = normalize.Rules(c.Text, code)
 	}
 	return cues, texts
 }
@@ -659,7 +662,7 @@ func decodeClips(ctx context.Context, paths []string, clips [][]int16, idx []int
 // track. The video must be the same file, unchanged, from before the render
 // until the rename: an import or upgrade landing meanwhile would otherwise be
 // replaced by a copy of a half-written or outdated file.
-func remux(ctx context.Context, video, lektor string, before os.FileInfo) error {
+func remux(ctx context.Context, video, lektor, tag string, before os.FileInfo) error {
 	if err := unchanged(video, before); err != nil {
 		return err
 	}
@@ -668,7 +671,7 @@ func remux(ctx context.Context, video, lektor string, before os.FileInfo) error 
 		return fmt.Errorf("probe before remux: %w", err)
 	}
 	tmp := partPath(video)
-	if err := media.Remux(ctx, video, lektor, tmp, info); err != nil {
+	if err := media.Remux(ctx, video, lektor, tmp, tag, info); err != nil {
 		return fmt.Errorf("remux: %w", err)
 	}
 	if err := unchanged(video, before); err != nil {
@@ -696,12 +699,12 @@ func round3(v float64) float64 { return math.Round(v*1000) / 1000 }
 // from the Polish file's source (a missing scene, a recap) show this: the
 // English subtitle of the same release usually lines up with the audio, and
 // subtitle against subtitle finds the cuts the speech could not confirm.
-func viaEnglish(video string, cues []subs.Cue, mask []bool, minimum float64) ([]subs.Cue, syncer.Report, bool) {
+func viaEnglish(video string, cues []subs.Cue, mask []bool, minimum float64, l lang.Language) ([]subs.Cue, syncer.Report, bool) {
 	path := media.Sidecar(video, "en", "eng", "english")
 	if path == "" {
 		return nil, syncer.Report{}, false
 	}
-	en, err := readSRT(path)
+	en, err := readSRT(path, l)
 	if err != nil {
 		return nil, syncer.Report{}, false
 	}
@@ -713,6 +716,6 @@ func viaEnglish(video string, cues []subs.Cue, mask []bool, minimum float64) ([]
 	if !syncer.Acceptable(r, minimum) {
 		return nil, syncer.Report{}, false
 	}
-	slog.Info("Polish subtitle placed through the English one", "video", filepath.Base(video), "score", round3(r.Score), "pieces", r.Pieces)
+	slog.Info("subtitle placed through the English one", "video", filepath.Base(video), "score", round3(r.Score), "pieces", r.Pieces)
 	return out, r, true
 }

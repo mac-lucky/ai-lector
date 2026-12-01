@@ -92,7 +92,7 @@ func TestRender(t *testing.T) {
 
 	for _, ext := range []string{".mka", ".m4a"} {
 		out := filepath.Join(dir, "out"+ext)
-		opts := Options{Track: track, Out: out, Duck: 0.3, Ramp: 0.15, VoiceRMS: 0.01}
+		opts := Options{Track: track, Out: out, Tag: "pol", Duck: 0.3, Ramp: 0.15, VoiceRMS: 0.01}
 		if err := Render(context.Background(), opts, p, [][]int16{clip}); err != nil {
 			t.Fatal(err)
 		}

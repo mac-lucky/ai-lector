@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mac-lucky/ai-lektor/internal/lang"
 )
 
 func ffmpeg(t *testing.T, args ...string) {
@@ -31,10 +33,10 @@ func testVideo(t *testing.T, dst string) string {
 }
 
 func TestLektorTags(t *testing.T) {
-	if got := strings.Join(LektorTags("a:2", "/m/Film.mkv"), " "); got != "-metadata:s:a:2 language=pol -metadata:s:a:2 title=Lektor AI" {
+	if got := strings.Join(LektorTags("a:2", "/m/Film.mkv", "pol"), " "); got != "-metadata:s:a:2 language=pol -metadata:s:a:2 title=Lektor AI" {
 		t.Errorf("mkv: %q", got)
 	}
-	if got := strings.Join(LektorTags("a:0", "/m/Film.M4V"), " "); !strings.HasSuffix(got, "-metadata:s:a:0 handler_name=Lektor AI") {
+	if got := strings.Join(LektorTags("a:0", "/m/Film.M4V", "pol"), " "); !strings.HasSuffix(got, "-metadata:s:a:0 handler_name=Lektor AI") {
 		t.Errorf("m4v: %q", got)
 	}
 }
@@ -53,7 +55,7 @@ func TestRemuxAddsLektorLast(t *testing.T) {
 			t.Fatal(err)
 		}
 		dst := filepath.Join(dir, "out"+ext)
-		if err := Remux(ctx, video, track, dst, info); err != nil {
+		if err := Remux(ctx, video, track, dst, "rus", info); err != nil {
 			t.Fatal(err)
 		}
 		got, err := Probe(ctx, dst)
@@ -67,14 +69,14 @@ func TestRemuxAddsLektorLast(t *testing.T) {
 		// MP4 keeps the name only as the handler.
 		l := audio[1]
 		named := l.Tags["title"] == LektorTitle || l.Tags["handler_name"] == LektorTitle
-		if l.lang() != LektorLanguage || !named || l.Disposition["default"] != 0 {
+		if l.lang() != "rus" || !named || l.Disposition["default"] != 0 || !got.HasAudioIn(lang.Get("ru")) {
 			t.Fatalf("%s lektor stream: %+v", ext, l)
 		}
 	}
 
 	// A failed remux leaves no part file, not even one from an earlier run.
 	dst := touch(t, filepath.Join(dir, "stale.mkv"))
-	if err := Remux(ctx, filepath.Join(dir, "missing.mkv"), track, dst, &Info{}); err == nil {
+	if err := Remux(ctx, filepath.Join(dir, "missing.mkv"), track, dst, "pol", &Info{}); err == nil {
 		t.Fatal("missing video should fail")
 	}
 	if _, err := os.Stat(dst); !errors.Is(err, os.ErrNotExist) {

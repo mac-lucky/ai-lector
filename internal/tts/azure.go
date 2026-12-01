@@ -34,7 +34,7 @@ func (a *azureBackend) Available(context.Context) bool {
 }
 
 func (a *azureBackend) Synth(ctx context.Context, text string) ([]byte, error) {
-	ssml := "<speak version='1.0' xml:lang='pl-PL'>" +
+	ssml := "<speak version='1.0' xml:lang='" + locale(a.s.Voice) + "'>" +
 		"<voice name='" + a.s.Voice + "'><prosody rate='" + percent(a.s.Rate) + "'>" +
 		xmlText.Replace(text) + "</prosody></voice></speak>"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.endpoint, strings.NewReader(ssml))
@@ -64,4 +64,13 @@ func (a *azureBackend) Synth(ctx context.Context, text string) ([]byte, error) {
 		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	return data, nil
+}
+
+// locale is the language and region of an Azure voice name
+// (pl-PL-MarekNeural -> pl-PL); en-US, which leaves it to the voice, otherwise.
+func locale(voice string) string {
+	if p := strings.SplitN(voice, "-", 3); len(p) == 3 && p[0] != "" && p[1] != "" {
+		return p[0] + "-" + p[1]
+	}
+	return "en-US"
 }

@@ -21,6 +21,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/mac-lucky/ai-lektor/internal/lang"
 	"github.com/mac-lucky/ai-lektor/internal/vad"
 )
 
@@ -40,11 +41,7 @@ const TempoEpsilon = 0.005
 // gap with silence.
 const PadStart = "aresample=async=1:first_pts=0"
 
-var (
-	polish            = []string{"pol", "pl", "polish"}
-	polishAudioTitles = []string{"lektor", "polski", "polish"}
-	textSubCodecs     = map[string]bool{"subrip": true, "mov_text": true, "ass": true, "ssa": true, "webvtt": true, "text": true}
-)
+var textSubCodecs = map[string]bool{"subrip": true, "mov_text": true, "ass": true, "ssa": true, "webvtt": true, "text": true}
 
 // Stream is the part of an ffprobe stream entry this tool needs.
 type Stream struct {
@@ -106,23 +103,23 @@ func (i *Info) streams(kind string) []Stream {
 	return out
 }
 
-// HasPolishAudio reports a Polish audio track, by language tag or by a title
-// such as "Lektor PL", "Polski" or "Dubbing PL".
-func (i *Info) HasPolishAudio() bool {
+// HasAudioIn reports an audio track in l, by language tag or by a title such
+// as "Lektor PL", "Polski" or "Dubbing PL".
+func (i *Info) HasAudioIn(l lang.Language) bool {
 	for _, s := range i.streams("audio") {
-		if slices.Contains(polish, s.lang()) || s.polishTitle() {
+		if slices.Contains(l.Codes, s.lang()) || s.titleNames(l) {
 			return true
 		}
 	}
 	return false
 }
 
-// polishTitle reports a title that names a Polish track. "Dubbing" alone names
+// titleNames reports a title that names a track in l. "Dubbing" alone names
 // no language ("English Dubbing"), so it counts only on an untagged track or
-// next to a Polish code; matching it on any track would skip such a video forever.
-func (s Stream) polishTitle() bool {
+// next to a code of l; matching it on any track would skip such a video forever.
+func (s Stream) titleNames(l lang.Language) bool {
 	title := s.title()
-	for _, w := range polishAudioTitles {
+	for _, w := range l.Titles {
 		if strings.Contains(title, w) {
 			return true
 		}
@@ -132,19 +129,20 @@ func (s Stream) polishTitle() bool {
 	}
 	// Whole words, or "pl" would match "Diplomat".
 	words := strings.FieldsFunc(title, func(r rune) bool { return !unicode.IsLetter(r) })
-	return s.lang() == "und" || slices.ContainsFunc(words, func(w string) bool { return slices.Contains(polish, w) })
+	return s.lang() == "und" || slices.ContainsFunc(words, func(w string) bool { return slices.Contains(l.Codes, w) })
 }
 
 // OriginalAudio is the index among audio streams of the track to put the
-// lektor over: the first non-Polish one, preferring the default. -1 if none.
+// lektor over: the first one not in l and not a lektor, preferring the
+// default. -1 if none.
 //
 // The default track is what a player picks, and so what the release considers
 // the original.
-func (i *Info) OriginalAudio() int {
+func (i *Info) OriginalAudio(l lang.Language) int {
 	var candidates []int
 	audio := i.streams("audio")
 	for n, s := range audio {
-		if !slices.Contains(polish, s.lang()) && !strings.Contains(s.title(), "lektor") {
+		if !slices.Contains(l.Codes, s.lang()) && !strings.Contains(s.title(), "lektor") {
 			candidates = append(candidates, n)
 		}
 	}
@@ -159,11 +157,11 @@ func (i *Info) OriginalAudio() int {
 	return candidates[0]
 }
 
-// EmbeddedPolishSubtitle is the index among subtitle streams of a Polish text
-// subtitle (not forced, not hearing-impaired), or -1.
-func (i *Info) EmbeddedPolishSubtitle() int {
+// EmbeddedSubtitle is the index among subtitle streams of a text subtitle in
+// l (not forced, not hearing-impaired), or -1.
+func (i *Info) EmbeddedSubtitle(l lang.Language) int {
 	for n, s := range i.streams("subtitle") {
-		if slices.Contains(polish, s.lang()) && textSubCodecs[s.CodecName] &&
+		if slices.Contains(l.Codes, s.lang()) && textSubCodecs[s.CodecName] &&
 			s.Disposition["forced"] == 0 && s.Disposition["hearing_impaired"] == 0 {
 			return n
 		}
@@ -171,13 +169,13 @@ func (i *Info) EmbeddedPolishSubtitle() int {
 	return -1
 }
 
-// SidecarSubtitle is the Polish .srt next to the video, or "".
-func SidecarSubtitle(video string) string { return Sidecar(video, polish...) }
+// SidecarSubtitle is the .srt in l next to the video, or "".
+func SidecarSubtitle(video string, l lang.Language) string { return Sidecar(video, l.Codes...) }
 
 // SidecarSubtitleIn is SidecarSubtitle on entries, a listing of the video's
 // directory already read.
-func SidecarSubtitleIn(video string, entries []os.DirEntry) string {
-	return sidecarIn(video, entries, polish)
+func SidecarSubtitleIn(video string, entries []os.DirEntry, l lang.Language) string {
+	return sidecarIn(video, entries, l.Codes)
 }
 
 // Sidecar is the .srt next to the video whose first tag is one of langs

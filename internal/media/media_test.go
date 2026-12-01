@@ -10,7 +10,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/mac-lucky/ai-lektor/internal/lang"
 )
+
+var pl = lang.Get("pl")
 
 func touch(t *testing.T, path string) string {
 	t.Helper()
@@ -29,7 +33,7 @@ func TestSidecarPrefersPlainPolish(t *testing.T) {
 	for _, n := range []string{"Show - S01E01.en.srt", "Show - S01E01.pl.forced.srt", "Show - S01E01.pl.hi.srt", "Show - S01E01.pl.srt"} {
 		touch(t, filepath.Join(dir, n))
 	}
-	if got := filepath.Base(SidecarSubtitle(video)); got != "Show - S01E01.pl.srt" {
+	if got := filepath.Base(SidecarSubtitle(video, pl)); got != "Show - S01E01.pl.srt" {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -38,7 +42,7 @@ func TestSidecarFallsBackToHI(t *testing.T) {
 	dir := t.TempDir()
 	video := touch(t, filepath.Join(dir, "Film.mkv"))
 	touch(t, filepath.Join(dir, "Film.pl.hi.srt"))
-	if got := filepath.Base(SidecarSubtitle(video)); got != "Film.pl.hi.srt" {
+	if got := filepath.Base(SidecarSubtitle(video, pl)); got != "Film.pl.hi.srt" {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -52,7 +56,7 @@ func TestSidecarOtherLanguageAnyCase(t *testing.T) {
 	if got := filepath.Base(Sidecar(video, "en", "eng", "english")); got != "Film.Eng.srt" {
 		t.Fatalf("got %q", got)
 	}
-	if got := filepath.Base(SidecarSubtitle(video)); got != "Film.pl.srt" {
+	if got := filepath.Base(SidecarSubtitle(video, pl)); got != "Film.pl.srt" {
 		t.Fatalf("Polish: got %q", got)
 	}
 }
@@ -62,7 +66,7 @@ func TestSidecarNoneWithoutPolish(t *testing.T) {
 	video := touch(t, filepath.Join(dir, "Film.mkv"))
 	touch(t, filepath.Join(dir, "Film.en.srt"))
 	touch(t, filepath.Join(dir, "Film.srt"))
-	if got := SidecarSubtitle(video); got != "" {
+	if got := SidecarSubtitle(video, pl); got != "" {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -84,13 +88,13 @@ func info(audio ...[2]map[string]any) *Info {
 
 func TestPolishAudioByLanguageOrTitle(t *testing.T) {
 	none := map[string]any{}
-	if !info([2]map[string]any{{"language": "eng"}, none}, [2]map[string]any{{"language": "pol"}, none}).HasPolishAudio() {
+	if !info([2]map[string]any{{"language": "eng"}, none}, [2]map[string]any{{"language": "pol"}, none}).HasAudioIn(pl) {
 		t.Error("pol language not seen")
 	}
-	if !info([2]map[string]any{{"language": "und", "title": "Lektor PL"}, none}).HasPolishAudio() {
+	if !info([2]map[string]any{{"language": "und", "title": "Lektor PL"}, none}).HasAudioIn(pl) {
 		t.Error("Lektor title not seen")
 	}
-	if info([2]map[string]any{{"language": "eng"}, none}).HasPolishAudio() {
+	if info([2]map[string]any{{"language": "eng"}, none}).HasAudioIn(pl) {
 		t.Error("English taken for Polish")
 	}
 }
@@ -108,7 +112,7 @@ func TestPolishAudioDubbingNeedsPolishContext(t *testing.T) {
 		{map[string]any{"language": "eng", "title": "Polski dubbing"}, true},
 		{map[string]any{"language": "eng", "title": "Lektor"}, true},
 	} {
-		if got := info([2]map[string]any{tc.tags, none}).HasPolishAudio(); got != tc.want {
+		if got := info([2]map[string]any{tc.tags, none}).HasAudioIn(pl); got != tc.want {
 			t.Errorf("%v: got %v", tc.tags, got)
 		}
 	}
@@ -120,22 +124,22 @@ func TestOriginalAudioPrefersDefaultNonPolish(t *testing.T) {
 		[2]map[string]any{{"language": "eng"}, {}},
 		[2]map[string]any{{"language": "jpn"}, {"default": 1}},
 	)
-	if got := i.OriginalAudio(); got != 2 {
+	if got := i.OriginalAudio(pl); got != 2 {
 		t.Fatalf("got %d", got)
 	}
-	if got := info([2]map[string]any{{"language": "pol"}, {}}).OriginalAudio(); got != -1 {
+	if got := info([2]map[string]any{{"language": "pol"}, {}}).OriginalAudio(pl); got != -1 {
 		t.Fatalf("only Polish: got %d", got)
 	}
 }
 
-func TestEmbeddedPolishSubtitleSkipsForcedAndImage(t *testing.T) {
+func TestEmbeddedSubtitleSkipsForcedAndImage(t *testing.T) {
 	i := &Info{Streams: []Stream{
 		{CodecType: "audio"},
 		{CodecType: "subtitle", CodecName: "subrip", Tags: map[string]string{"language": "pol"}, Disposition: map[string]int{"forced": 1}},
 		{CodecType: "subtitle", CodecName: "hdmv_pgs_subtitle", Tags: map[string]string{"language": "pol"}},
 		{CodecType: "subtitle", CodecName: "subrip", Tags: map[string]string{"language": "pol"}},
 	}}
-	if got := i.EmbeddedPolishSubtitle(); got != 2 {
+	if got := i.EmbeddedSubtitle(pl); got != 2 {
 		t.Fatalf("got %d", got)
 	}
 }
@@ -196,8 +200,8 @@ func TestProbeAndSpeechPCM(t *testing.T) {
 	if d := i.Duration(); d < 1.9 || d > 2.1 {
 		t.Fatalf("duration %v", d)
 	}
-	if !i.HasPolishAudio() || i.OriginalAudio() != 0 {
-		t.Fatalf("polish %v original %d", i.HasPolishAudio(), i.OriginalAudio())
+	if !i.HasAudioIn(pl) || i.OriginalAudio(pl) != 0 {
+		t.Fatalf("polish %v original %d", i.HasAudioIn(pl), i.OriginalAudio(pl))
 	}
 	pcm, err := SpeechPCM(ctx, video, 0, 0.5, 1, 0, "", Subtitle{})
 	if err != nil {
@@ -351,7 +355,7 @@ func TestExtractSubtitle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	idx := i.EmbeddedPolishSubtitle()
+	idx := i.EmbeddedSubtitle(pl)
 	if idx != 0 {
 		t.Fatalf("subtitle index %d", idx)
 	}
@@ -376,5 +380,35 @@ func TestExtractSubtitle(t *testing.T) {
 	// A window would cut and shift it.
 	if _, err := SpeechPCM(context.Background(), video, 0, 0.5, 1, 0, "", Subtitle{Index: idx, Out: both}); err == nil {
 		t.Fatal("a window's decode extracted the subtitle")
+	}
+}
+
+// TestAnotherLanguage: with LANGUAGE=ru the Russian sidecar, track and
+// subtitle count, and Polish ones are just other languages.
+func TestAnotherLanguage(t *testing.T) {
+	ru := lang.Get("ru")
+	dir := t.TempDir()
+	video := touch(t, filepath.Join(dir, "Film.mkv"))
+	for _, n := range []string{"Film.pl.srt", "Film.rus.srt"} {
+		touch(t, filepath.Join(dir, n))
+	}
+	if got := filepath.Base(SidecarSubtitle(video, ru)); got != "Film.rus.srt" {
+		t.Errorf("sidecar %q", got)
+	}
+	none := map[string]any{}
+	polish := info([2]map[string]any{{"language": "pol", "title": "Lektor PL"}, none}, [2]map[string]any{{"language": "eng"}, none})
+	if polish.HasAudioIn(ru) || polish.OriginalAudio(ru) != 1 {
+		t.Errorf("a Polish lektor counted as Russian audio, original %d", polish.OriginalAudio(ru))
+	}
+	if !info([2]map[string]any{{"language": "rus"}, none}).HasAudioIn(ru) ||
+		!info([2]map[string]any{{"title": "Русский"}, none}).HasAudioIn(ru) {
+		t.Error("Russian audio not seen")
+	}
+	subs := &Info{Streams: []Stream{
+		{CodecType: "subtitle", CodecName: "subrip", Tags: map[string]string{"language": "pol"}},
+		{CodecType: "subtitle", CodecName: "subrip", Tags: map[string]string{"language": "rus"}},
+	}}
+	if got := subs.EmbeddedSubtitle(ru); got != 1 {
+		t.Errorf("embedded %d", got)
 	}
 }

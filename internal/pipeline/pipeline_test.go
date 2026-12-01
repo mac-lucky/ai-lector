@@ -15,11 +15,14 @@ import (
 	"time"
 
 	"github.com/mac-lucky/ai-lektor/internal/config"
+	"github.com/mac-lucky/ai-lektor/internal/lang"
 	"github.com/mac-lucky/ai-lektor/internal/media"
 	"github.com/mac-lucky/ai-lektor/internal/subs"
 	"github.com/mac-lucky/ai-lektor/internal/tts"
 	"github.com/mac-lucky/ai-lektor/internal/vad"
 )
+
+var pl = lang.Get("pl")
 
 type fakeBackend struct{ appliesRate bool }
 
@@ -33,7 +36,7 @@ func (fakeBackend) Identity() string                              { return "fake
 var _ tts.Backend = fakeBackend{}
 
 func TestPaths(t *testing.T) {
-	if got := SidecarPath("/tv/Show - S01E01.mkv"); got != "/tv/Show - S01E01.pl.lektor.mka" {
+	if got := SidecarPath("/tv/Show - S01E01.mkv", pl); got != "/tv/Show - S01E01.pl.lektor.mka" {
 		t.Errorf("SidecarPath = %q", got)
 	}
 	a, b := partPath("/tv/Show.pl.lektor.mka"), partPath("/tv/Show.pl.lektor.mka")
@@ -47,7 +50,7 @@ func TestPaths(t *testing.T) {
 		t.Errorf("partPath gave %q twice", a)
 	}
 	// The preview must not end like a sidecar, or a run would take it for one.
-	if got := previewPath("/m/Film.mp4"); strings.HasSuffix(got, SidecarSuffix) || got != "/m/Film.lektor-preview.mka" {
+	if got := previewPath("/m/Film.mp4"); strings.HasSuffix(got, SidecarSuffix(pl)) || got != "/m/Film.lektor-preview.mka" {
 		t.Errorf("previewPath = %q", got)
 	}
 }
@@ -375,5 +378,11 @@ func TestProcessReadsEmbeddedSubtitleWithTheAudio(t *testing.T) {
 	scene := filepath.Join(dir, "scene.mka")
 	if _, err := Process(context.Background(), embeddedVideo(t, 12), cfg, backend, nil, Options{Start: 4, Length: 10, Out: scene}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestSidecarPathPerLanguage(t *testing.T) {
+	if got := SidecarPath("/m/Film.mkv", lang.Get("ru")); got != "/m/Film.ru.lektor.mka" {
+		t.Errorf("ru sidecar %q", got)
 	}
 }

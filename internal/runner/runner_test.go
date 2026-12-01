@@ -14,10 +14,13 @@ import (
 
 	"github.com/mac-lucky/ai-lektor/internal/arr"
 	"github.com/mac-lucky/ai-lektor/internal/config"
+	"github.com/mac-lucky/ai-lektor/internal/lang"
 	"github.com/mac-lucky/ai-lektor/internal/normalize"
 	"github.com/mac-lucky/ai-lektor/internal/pipeline"
 	"github.com/mac-lucky/ai-lektor/internal/tts"
 )
+
+var pl = lang.Get("pl")
 
 func TestMain(m *testing.M) {
 	// Test files are created moments before each run.
@@ -74,7 +77,7 @@ func TestOrphanedLektorTrackIsFound(t *testing.T) {
 	touch(t, filepath.Join(dir, "Recording.pl.lektor.mka"))
 	// A leftover extra does not keep a track whose video is gone.
 	touch(t, filepath.Join(dir, "Old WEBDL-720p.nfo"))
-	got := names(Orphans([]string{dir}))
+	got := names(Orphans([]string{dir}, pl))
 	if !slices.Equal(got, []string{"Old WEBDL-720p.pl.lektor.mka", "Gone.pl.lektor.mka"}) {
 		t.Errorf("Orphans = %v", got)
 	}
@@ -85,15 +88,15 @@ func TestFingerprintFollowsVideoAndSubtitle(t *testing.T) {
 	video := touch(t, filepath.Join(dir, "Film.mkv"))
 	side := ""
 	orig := sidecarSubtitle
-	sidecarSubtitle = func(string) string { return side }
+	sidecarSubtitle = func(string, lang.Language) string { return side }
 	t.Cleanup(func() { sidecarSubtitle = orig })
 
-	plain, err := Fingerprint(video)
+	plain, err := Fingerprint(video, pl)
 	if err != nil || strings.Contains(plain, "|") {
 		t.Fatalf("Fingerprint = %q, %v", plain, err)
 	}
 	side = touch(t, filepath.Join(dir, "Film.pl.srt"))
-	withSub, _ := Fingerprint(video)
+	withSub, _ := Fingerprint(video, pl)
 	if withSub == plain || !strings.Contains(withSub, "|Film.pl.srt:") {
 		t.Errorf("a new subtitle does not change the key: %q", withSub)
 	}
@@ -101,10 +104,10 @@ func TestFingerprintFollowsVideoAndSubtitle(t *testing.T) {
 	if err := os.Chtimes(side, later, later); err != nil {
 		t.Fatal(err)
 	}
-	if touched, _ := Fingerprint(video); touched == withSub {
+	if touched, _ := Fingerprint(video, pl); touched == withSub {
 		t.Error("a changed subtitle does not change the key")
 	}
-	if _, err := Fingerprint(filepath.Join(dir, "missing.mkv")); err == nil {
+	if _, err := Fingerprint(filepath.Join(dir, "missing.mkv"), pl); err == nil {
 		t.Error("a missing video has a fingerprint")
 	}
 }
@@ -129,7 +132,7 @@ func TestDirCacheSharesThenRereads(t *testing.T) {
 	// The real lookup behind Fingerprint goes through the shared cache.
 	listings.reset()
 	t.Cleanup(listings.reset)
-	if key, err := Fingerprint(video); err != nil || !strings.Contains(key, "|Film.pl.srt:") {
+	if key, err := Fingerprint(video, pl); err != nil || !strings.Contains(key, "|Film.pl.srt:") {
 		t.Errorf("Fingerprint = %q, %v", key, err)
 	}
 }
@@ -204,7 +207,7 @@ func TestLostStateKeepsVoicedTracks(t *testing.T) {
 	var voiced []string
 	cfg, lib := library(t, func(video string) (*pipeline.Result, error) {
 		voiced = append(voiced, filepath.Base(video))
-		return &pipeline.Result{Output: touch(t, pipeline.SidecarPath(video))}, nil
+		return &pipeline.Result{Output: touch(t, pipeline.SidecarPath(video, pl))}, nil
 	})
 	backend := &fakeBackend{}
 	backend.up.Store(true)
@@ -289,7 +292,7 @@ func TestLostStateRecoveryNeedsAWholeRun(t *testing.T) {
 				if fail.Load() {
 					return nil, &pipeline.TTSError{Err: errors.New("HTTP 500")}
 				}
-				return &pipeline.Result{Output: touch(t, pipeline.SidecarPath(video))}, nil
+				return &pipeline.Result{Output: touch(t, pipeline.SidecarPath(video, pl))}, nil
 			})
 			backend := &fakeBackend{}
 			backend.up.Store(true)
@@ -323,7 +326,7 @@ func TestLostStateAdoptsOnlyCurrentSidecars(t *testing.T) {
 		v := touch(t, filepath.Join(lib, name+".mkv"))
 		for path, at := range map[string]time.Time{
 			v:                                  past,
-			pipeline.SidecarPath(v):            past.Add(track),
+			pipeline.SidecarPath(v, pl):        past.Add(track),
 			filepath.Join(lib, name+".pl.srt"): past.Add(subtitle),
 		} {
 			touch(t, path)
@@ -335,7 +338,7 @@ func TestLostStateAdoptsOnlyCurrentSidecars(t *testing.T) {
 	}
 	video("current", 2*time.Hour, time.Hour)
 	video("newsub", time.Hour, 2*time.Hour)
-	sidecarSubtitle = func(v string) string { return strings.TrimSuffix(v, ".mkv") + ".pl.srt" }
+	sidecarSubtitle = func(v string, _ lang.Language) string { return strings.TrimSuffix(v, ".mkv") + ".pl.srt" }
 	broken := touch(t, filepath.Join(cfg.StateDir, "state.json.broken"))
 
 	RunOnce(context.Background(), cfg, backend, nil)
@@ -376,7 +379,7 @@ func library(t *testing.T, fn func(video string) (*pipeline.Result, error)) (con
 		return fn(video)
 	}
 	orig := sidecarSubtitle
-	sidecarSubtitle = func(string) string { return "" }
+	sidecarSubtitle = func(string, lang.Language) string { return "" }
 	t.Cleanup(func() { process, sidecarSubtitle = pipeline.Process, orig })
 	return cfg, filepath.Join(root, "lib")
 }
@@ -548,16 +551,16 @@ func TestRunOnceDropsStaleSidecarAndRedoesMissingOne(t *testing.T) {
 		if filepath.Base(video) == "upgraded.mkv" {
 			return nil, &pipeline.RejectError{Reason: "out of sync"}
 		}
-		touch(t, pipeline.SidecarPath(video))
+		touch(t, pipeline.SidecarPath(video, pl))
 		return &pipeline.Result{}, nil
 	})
 	upgraded := touch(t, filepath.Join(lib, "upgraded.mkv"))
-	oldTrack := touch(t, pipeline.SidecarPath(upgraded))
+	oldTrack := touch(t, pipeline.SidecarPath(upgraded, pl))
 	deleted := touch(t, filepath.Join(lib, "deleted.mkv"))
 	s := LoadState(cfg.StateDir)
 	now := time.Now()
 	s.Record(upgraded, "previous release", StatusDone, now, "", nil)
-	key, _ := Fingerprint(deleted)
+	key, _ := Fingerprint(deleted, pl)
 	s.Record(deleted, key, StatusDone, now, "", nil) // its track was removed by hand
 	s.Save()
 
@@ -566,7 +569,7 @@ func TestRunOnceDropsStaleSidecarAndRedoesMissingOne(t *testing.T) {
 	if exists(oldTrack) {
 		t.Error("the previous release's lektor track survived a rejected upgrade")
 	}
-	if !exists(pipeline.SidecarPath(deleted)) {
+	if !exists(pipeline.SidecarPath(deleted, pl)) {
 		t.Error("a done video whose track went missing was not voiced again")
 	}
 }
@@ -592,7 +595,7 @@ func TestRunOnceSkipsWhatIsNotDue(t *testing.T) {
 	calls := 0
 	cfg, lib := library(t, func(video string) (*pipeline.Result, error) {
 		calls++
-		touch(t, pipeline.SidecarPath(video))
+		touch(t, pipeline.SidecarPath(video, pl))
 		return &pipeline.Result{}, nil
 	})
 	touch(t, filepath.Join(lib, "a.mkv"))
@@ -609,7 +612,7 @@ func TestRunOnceSkipsWhatIsNotDue(t *testing.T) {
 // one in an empty or missing directory (a share not mounted yet) is kept.
 func TestRunOnceForgetsVideosThatAreGone(t *testing.T) {
 	cfg, lib := library(t, func(video string) (*pipeline.Result, error) {
-		return &pipeline.Result{Output: touch(t, pipeline.SidecarPath(video))}, nil
+		return &pipeline.Result{Output: touch(t, pipeline.SidecarPath(video, pl))}, nil
 	})
 	backend := &fakeBackend{}
 	backend.up.Store(true)
@@ -696,7 +699,7 @@ func TestOrphansIncludeStaleTempFiles(t *testing.T) {
 		}
 	}
 	var got []string
-	for _, p := range Orphans([]string{dir}) {
+	for _, p := range Orphans([]string{dir}, pl) {
 		got = append(got, filepath.Base(p))
 	}
 	slices.Sort(got)
@@ -808,7 +811,7 @@ func TestPolishProductionIsSkipped(t *testing.T) {
 	var voiced []string
 	cfg, lib := library(t, func(video string) (*pipeline.Result, error) {
 		voiced = append(voiced, filepath.Base(video))
-		return &pipeline.Result{Output: touch(t, pipeline.SidecarPath(video))}, nil
+		return &pipeline.Result{Output: touch(t, pipeline.SidecarPath(video, pl))}, nil
 	})
 	cfg.RadarrURL = "http://radarr.invalid" // the lookup is stubbed; this marks it configured
 	polish := touch(t, filepath.Join(lib, "Polski Film (2022)", "Polski Film (2022).mp4"))
@@ -817,16 +820,16 @@ func TestPolishProductionIsSkipped(t *testing.T) {
 	backend := &fakeBackend{}
 	backend.up.Store(true)
 
-	polishFolders = func(context.Context, []arr.App) (map[string]bool, error) {
+	originalFolders = func(context.Context, []arr.App, string) (map[string]bool, error) {
 		return nil, errors.New("radarr: HTTP 401")
 	}
-	t.Cleanup(func() { polishFolders = arr.PolishFolders })
+	t.Cleanup(func() { originalFolders = arr.Folders })
 	RunOnce(context.Background(), cfg, backend, nil)
 	if len(voiced) != 0 {
 		t.Fatalf("voiced %v although the lookup failed", voiced)
 	}
 
-	polishFolders = func(context.Context, []arr.App) (map[string]bool, error) {
+	originalFolders = func(context.Context, []arr.App, string) (map[string]bool, error) {
 		return map[string]bool{"Polski Film (2022)": true}, nil
 	}
 	RunOnce(context.Background(), cfg, backend, nil)
@@ -836,7 +839,7 @@ func TestPolishProductionIsSkipped(t *testing.T) {
 	if _, err := os.Stat(track); !os.IsNotExist(err) {
 		t.Error("the Polish production's lektor track was kept")
 	}
-	if e := LoadState(cfg.StateDir).Items[polish]; e.Status != StatusSkipped || e.Reason != reasonPolish {
+	if e := LoadState(cfg.StateDir).Items[polish]; e.Status != StatusSkipped || e.Reason != reasonNative(pl) {
 		t.Errorf("state %+v, want skipped as a Polish production", e)
 	}
 
@@ -848,9 +851,20 @@ func TestPolishProductionIsSkipped(t *testing.T) {
 	}
 
 	// No longer listed as Polish: the skip does not outlive the verdict.
-	polishFolders = func(context.Context, []arr.App) (map[string]bool, error) { return map[string]bool{}, nil }
+	originalFolders = func(context.Context, []arr.App, string) (map[string]bool, error) { return map[string]bool{}, nil }
 	RunOnce(context.Background(), cfg, backend, nil)
 	if len(voiced) != 2 || voiced[1] != "Polski Film (2022).mp4" {
 		t.Errorf("voiced %v; a title no longer Polish must be voiced", voiced)
+	}
+}
+
+// TestReasonNativeKeepsTheStateString: state.json written before LANGUAGE
+// existed holds this exact reason; it must still match.
+func TestReasonNativeKeepsTheStateString(t *testing.T) {
+	if got := reasonNative(pl); got != "polish production (radarr/sonarr)" {
+		t.Errorf("reasonNative(pl) = %q", got)
+	}
+	if got := reasonNative(lang.Get("ru")); got != "russian production (radarr/sonarr)" {
+		t.Errorf("reasonNative(ru) = %q", got)
 	}
 }

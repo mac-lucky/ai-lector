@@ -11,7 +11,7 @@ import (
 	"github.com/mac-lucky/ai-lektor/internal/config"
 )
 
-func TestPolishFolders(t *testing.T) {
+func TestFolders(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Api-Key") != "k" {
 			w.WriteHeader(http.StatusUnauthorized)
@@ -37,7 +37,7 @@ func TestPolishFolders(t *testing.T) {
 	defer srv.Close()
 
 	apps := []App{{"radarr", srv.URL, "k", "/api/v3/movie"}, {"sonarr", srv.URL, "k", "/api/v3/series"}}
-	got, err := PolishFolders(context.Background(), apps)
+	got, err := Folders(context.Background(), apps, "Polish")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,18 +50,22 @@ func TestPolishFolders(t *testing.T) {
 			t.Errorf("%q missing from %v", f, got)
 		}
 	}
+	// Voicing another language asks for that one's productions instead.
+	if en, err := Folders(context.Background(), apps, "English"); err != nil || len(en) != 1 || !en["English Film (2013)"] {
+		t.Errorf("English productions %v, %v", en, err)
+	}
 
 	// A refusal fails the lookup instead of passing for "nothing is Polish".
-	if _, err := PolishFolders(context.Background(), []App{{"radarr", srv.URL, "wrong", "/api/v3/movie"}}); err == nil {
+	if _, err := Folders(context.Background(), []App{{"radarr", srv.URL, "wrong", "/api/v3/movie"}}, "Polish"); err == nil {
 		t.Error("a 401 passed as an empty list")
 	}
 	// So does a list with no titles at all: the wrong instance, or a fresh database.
 	for _, list := range []string{"/empty", "/null"} {
-		if _, err := PolishFolders(context.Background(), []App{{"sonarr", srv.URL, "k", list}}); err == nil || !strings.Contains(err.Error(), "SONARR_URL") {
+		if _, err := Folders(context.Background(), []App{{"sonarr", srv.URL, "k", list}}, "Polish"); err == nil || !strings.Contains(err.Error(), "SONARR_URL") {
 			t.Errorf("%s: %v, want an error naming SONARR_URL", list, err)
 		}
 	}
-	if got, err := PolishFolders(context.Background(), nil); err != nil || len(got) != 0 {
+	if got, err := Folders(context.Background(), nil, "Polish"); err != nil || len(got) != 0 {
 		t.Errorf("no apps: %v, %v", got, err)
 	}
 }
@@ -92,7 +96,7 @@ func TestLive(t *testing.T) {
 	if len(apps) == 0 {
 		t.Fatal("neither RADARR_URL nor SONARR_URL is set")
 	}
-	got, err := PolishFolders(context.Background(), apps)
+	got, err := Folders(context.Background(), apps, "Polish")
 	if err != nil {
 		t.Fatal(err)
 	}

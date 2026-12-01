@@ -15,6 +15,8 @@ pair encodes it again.
 
 With TTS_SERVER_TOKEN set, /v1/audio/speech wants `Authorization: Bearer <it>`
 (ai-lektor sends TTS_API_KEY); unset, it is open to anyone who reaches the port.
+
+TTS_LANGUAGE (default pl) is the language chatterbox speaks; set it to ai-lektor's LANGUAGE.
 """
 
 import hmac
@@ -34,6 +36,8 @@ from pydantic import BaseModel
 ENGINE = os.environ.get("TTS_ENGINE", "omnivoice").strip().lower()
 VOICES_DIR = Path(os.environ.get("VOICES_DIR", Path(__file__).parent / "voices"))
 TOKEN = os.environ.get("TTS_SERVER_TOKEN", "").strip()
+# Chatterbox's language, ISO 639-1 like ai-lektor's LANGUAGE; OmniVoice reads the text as it comes.
+LANGUAGE = os.environ.get("TTS_LANGUAGE", "pl").strip().lower()
 
 _lock = threading.Lock()  # one GPU, one generation at a time
 _model = None
@@ -101,7 +105,7 @@ def _generate(text, voice):
         return np.asarray(model.generate(**kwargs)[0], dtype=np.float32), 24000
     # chatterbox holds one voice on the model, so set the one this line wants.
     model.conds = conds
-    wav = model.generate(text, language_id="pl", exaggeration=EXAGGERATION, cfg_weight=0.5)
+    wav = model.generate(text, language_id=LANGUAGE, exaggeration=EXAGGERATION, cfg_weight=0.5)
     return wav.squeeze(0).cpu().numpy().astype(np.float32), model.sr
 
 

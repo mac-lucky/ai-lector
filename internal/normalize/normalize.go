@@ -25,6 +25,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/mac-lucky/ai-lektor/internal/lang"
 )
 
 // Go's \s is ASCII-only; subtitles carry NBSPs, so patterns get the Unicode class.
@@ -135,14 +137,21 @@ var abbreviations = []rewrite{
 
 var spaces = re(`\s+`)
 
-// Rules applies the cheap, always-on rewrites: symbols, abbreviations, digit grouping.
-func Rules(text string) string {
+// Rules applies the cheap, always-on rewrites to a line in language code (a
+// lang.Table key, "" for the default): digit grouping, then for Polish the
+// symbols and abbreviations.
+//
+// shortcut: symbols and abbreviations have rules only for Polish; other
+// languages leave "%" or "dr." to the TTS engine. Add a table per language once one is in use.
+func Rules(text, code string) string {
 	text = joinThousands(text)
-	for _, w := range symbols {
-		text = w.apply(text)
-	}
-	for _, w := range abbreviations {
-		text = w.apply(text)
+	if lang.Get(code).Code == "pl" {
+		for _, w := range symbols {
+			text = w.apply(text)
+		}
+		for _, w := range abbreviations {
+			text = w.apply(text)
+		}
 	}
 	return strings.TrimSpace(spaces.ReplaceAllString(text, " "))
 }
@@ -209,12 +218,33 @@ Dla każdej kwestii zwróć tekst gotowy do przeczytania na głos:
 - jeśli kwestia to reklama, podpis tłumacza albo tekst piosenki, zwróć pusty tekst.
 Odpowiedz wyłącznie JSON-em [{"i": numer, "t": tekst}] z tymi samymi numerami.`
 
+// otherPrompt is systemPrompt for any language but Polish; %[1]s is its English name.
+const otherPrompt = `You edit text for a %[1]s film voice-over: one narrator reading the subtitles ` +
+	`over the original. You get subtitle lines as JSON [{"i": number, "t": text, "max": character limit or null}].
+For each line return text ready to be read aloud in %[1]s:
+- write numbers, dates, times, amounts and percentages as words, in the grammatically correct form;
+- expand abbreviations and acronyms the way a %[1]s narrator reads them;
+- keep foreign words and names, unless they have an established %[1]s spelling;
+- do not change the meaning, add anything or translate again;
+- if "max" is not null, shorten the line to at most that many characters, keeping the meaning;
+- if the line is an ad, a translator credit or song lyrics, return empty text.
+Answer with JSON only, [{"i": number, "t": text}], with the same numbers.`
+
+// prompt is the system prompt for language code.
+func prompt(code string) string {
+	if l := lang.Get(code); l.Code != "pl" {
+		return fmt.Sprintf(otherPrompt, l.Name)
+	}
+	return systemPrompt
+}
+
 // LLM is an OpenAI-compatible chat endpoint used to rewrite cues for reading aloud.
 type LLM struct {
 	URL   string // base URL, e.g. http://llm:8080/v1
 	Model string
 	Key   string // optional bearer token
 	Batch int    // cues per request; 0 means 60
+	Code  string // language voiced, a lang.Table key; "" is the default
 }
 
 // client bounds one batch; a local model can take minutes over 60 cues.
@@ -259,7 +289,7 @@ func (l *LLM) Rewrite(ctx context.Context, texts []string, limits []int) []strin
 			continue
 		}
 		for i, t := range answer {
-			result[i] = Rules(t)
+			result[i] = Rules(t, l.Code)
 		}
 	}
 	return result
@@ -290,7 +320,7 @@ func (l *LLM) ask(ctx context.Context, items []item) (map[int]string, error) {
 		"model":       l.Model,
 		"temperature": 0.2,
 		"messages": []message{
-			{Role: "system", Content: systemPrompt},
+			{Role: "system", Content: prompt(l.Code)},
 			{Role: "user", Content: string(user)},
 		},
 	})

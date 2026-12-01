@@ -12,7 +12,7 @@ import (
 // cannot leak into a test.
 func clearEnv(t *testing.T) {
 	for _, name := range []string{
-		"LIBRARY_DIRS", "STATE_DIR", "WORK_DIR", "CRON_SCHEDULE", "RUN_NOW", "RUN_DEADLINE", "VIDEO_CONCURRENCY",
+		"LANGUAGE", "LIBRARY_DIRS", "STATE_DIR", "WORK_DIR", "CRON_SCHEDULE", "RUN_NOW", "RUN_DEADLINE", "VIDEO_CONCURRENCY",
 		"TTS_BACKEND", "TTS_URL", "TTS_API_KEY", "TTS_API_KEY_FILE", "TTS_MODEL", "TTS_VOICE", "TTS_RATE", "TTS_CONCURRENCY", "TTS_TIMEOUT",
 		"AZURE_SPEECH_REGION", "AZURE_SPEECH_KEY", "AZURE_SPEECH_KEY_FILE",
 		"LLM_URL", "LLM_MODEL", "LLM_API_KEY", "LLM_API_KEY_FILE",
@@ -31,6 +31,9 @@ func TestDefaults(t *testing.T) {
 	}
 	if c.StateDir != "/state" || c.WorkDir != "/tmp/ai-lektor" || c.CronSchedule != DefaultCron {
 		t.Errorf("dirs/cron = %q %q %q", c.StateDir, c.WorkDir, c.CronSchedule)
+	}
+	if c.Language != "pl" || c.Lang().Tag != "pol" {
+		t.Errorf("language = %q %q", c.Language, c.Lang().Tag)
 	}
 	if c.RunNow || c.RunDeadline != 25200 || c.TTSBackend != "http" || c.TTSVoice != "pl-PL-MarekNeural" {
 		t.Errorf("run/tts = %v %d %q %q", c.RunNow, c.RunDeadline, c.TTSBackend, c.TTSVoice)
@@ -90,8 +93,9 @@ func TestBadValuesFallBack(t *testing.T) {
 	t.Setenv("MAX_TEMPO", "NaN")
 	t.Setenv("SYNC", "maybe")
 	t.Setenv("OUTPUT_MODE", "inplace")
+	t.Setenv("LANGUAGE", "klingon")
 	c := FromEnv()
-	if c.CronSchedule != DefaultCron || c.TTSBackend != "http" || c.OutputMode != "sidecar" {
+	if c.CronSchedule != DefaultCron || c.TTSBackend != "http" || c.OutputMode != "sidecar" || c.Language != "pl" {
 		t.Errorf("choices = %q %q %q", c.CronSchedule, c.TTSBackend, c.OutputMode)
 	}
 	// Whole numbers below their minimum are raised to it, as before.
@@ -130,5 +134,18 @@ func TestLogLevel(t *testing.T) {
 		if got := LogLevel(); got != want {
 			t.Errorf("LOG_LEVEL=%q: %v, want %v", raw, got, want)
 		}
+	}
+}
+
+// TestLanguagePicksTheVoice: LANGUAGE sets the default voice; TTS_VOICE still wins.
+func TestLanguagePicksTheVoice(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("LANGUAGE", "RU")
+	if c := FromEnv(); c.Language != "ru" || c.TTSVoice != "ru-RU-SvetlanaNeural" || c.Lang().Name != "Russian" {
+		t.Errorf("LANGUAGE=RU gave %q %q", c.Language, c.TTSVoice)
+	}
+	t.Setenv("TTS_VOICE", "ru-RU-DmitryNeural")
+	if c := FromEnv(); c.TTSVoice != "ru-RU-DmitryNeural" {
+		t.Errorf("TTS_VOICE lost to the language default: %q", c.TTSVoice)
 	}
 }

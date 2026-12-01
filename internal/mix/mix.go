@@ -34,6 +34,7 @@ const (
 type Options struct {
 	Track    string  // the original track as media.SpeechPCM writes it: raw float32, channels at media.Rate
 	Out      string  // output file; the extension picks the container (.mka, .m4a)
+	Tag      string  // ISO 639-2 language tag of the track, e.g. "pol"
 	Duck     float64 // gain of the original under a line, e.g. 0.3
 	Ramp     float64 // seconds to fade down and back up
 	VoiceRMS float64 // RMS level the voiced part of each clip is scaled to
@@ -134,7 +135,7 @@ func Render(ctx context.Context, opts Options, placements []schedule.Placement, 
 	encArgs := []string{"-v", "error", "-y", "-f", "f32le", "-ar", strconv.Itoa(media.Rate),
 		"-ac", strconv.Itoa(channels), "-i", "-",
 		"-af", "alimiter=limit=0.97:level=false", "-c:a", "aac", "-b:a", "192k"}
-	encArgs = append(encArgs, media.LektorTags("a:0", opts.Out)...)
+	encArgs = append(encArgs, media.LektorTags("a:0", opts.Out, opts.Tag)...)
 	encArgs = append(encArgs, opts.Out)
 
 	n := min(len(placements), len(clips))

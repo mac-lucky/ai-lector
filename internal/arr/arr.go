@@ -1,4 +1,4 @@
-// Package arr asks Radarr and Sonarr which titles are Polish productions.
+// Package arr asks Radarr and Sonarr which titles were made in the language voiced.
 //
 // A Polish film's audio track is often tagged "und", or not at all, so the
 // file alone cannot tell it from a foreign one, and a lektor read over Polish
@@ -43,26 +43,27 @@ var client = &http.Client{
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
-// PolishFolders returns the folder name of every title, in any of apps,
-// whose original language is Polish. The folder is the last element of the
-// title's path in the app: a film's or a series' own directory, the same
-// name under the library root whatever each container mounts it as.
-func PolishFolders(ctx context.Context, apps []App) (map[string]bool, error) {
-	polish := map[string]bool{}
+// Folders returns the folder name of every title, in any of apps, whose
+// original language is name (in English, as the apps report it: "Polish").
+// The folder is the last element of the title's path in the app: a film's or
+// a series' own directory, the same name under the library root whatever
+// each container mounts it as.
+func Folders(ctx context.Context, apps []App, name string) (map[string]bool, error) {
+	folders := map[string]bool{}
 	for _, a := range apps {
 		titles, err := list(ctx, a)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", a.Name, err)
 		}
 		for _, t := range titles {
-			if t.OriginalLanguage != nil && t.OriginalLanguage.Name == "Polish" {
+			if t.OriginalLanguage != nil && t.OriginalLanguage.Name == name {
 				if f := path.Base(strings.TrimRight(t.Path, "/")); f != "." && f != "/" {
-					polish[f] = true
+					folders[f] = true
 				}
 			}
 		}
 	}
-	return polish, nil
+	return folders, nil
 }
 
 type title struct {

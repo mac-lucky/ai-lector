@@ -6,9 +6,11 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"golang.org/x/text/encoding/charmap"
 )
 
-// Cleanup rules, checked on lines taken from real Polish subtitles in the library.
+// Cleanup rules, checked on lines modelled on real Polish subtitles (names made up).
 func TestCleanText(t *testing.T) {
 	cases := []struct{ raw, spoken string }{
 		// Ads and credits from subtitle sites, and Bazarr's translator label.
@@ -21,17 +23,17 @@ func TestCleanText(t *testing.T) {
 		{"Synchro: ktoś\nKorekta: ktoś inny", ""},
 		{"Subtitles by someone", ""},
 		{"Pisz na jan.kowalski@example.com", ""},
-		{"Tłumaczenie i napisy:\nSSJ", ""},
-		{"Tłumaczenie napisów:\nAgnieszka Rostkowska", ""},
-		{"kolia24\nKorekta i synchro: noc123", ""},
-		{"Nadzór kreatywny nad tłumaczeniem\nZofia Jaworowska", ""},
+		{"Tłumaczenie i napisy:\nXYZ", ""},
+		{"Tłumaczenie napisów:\nAnna Nowak", ""},
+		{"user24\nKorekta i synchro: user123", ""},
+		{"Nadzór kreatywny nad tłumaczeniem\nEwa Kowalczyk", ""},
 		{".:: Grupa\nHatak - Hatak. Pl::.", ""},
 		{"Lubię to!\nfacebook.com/ProHaven", ""},
-		{"Mausner\nfacebook.com/RebelSubTeam", ""},
+		{"Ekipa\nfacebook.com/SomeSubTeam", ""},
 		{"Oglądaj legalnie, polecaj i zarabiaj - Vodeon.pl", ""},
 		{"Napisy zostały specjalnie dopasowane do Twojej wersji filmu.", ""},
-		{"malina1514\nsync, corrected: elderman", ""},
-		{"synchro by falcon1984", ""},
+		{"user1514\nsync, corrected: someone", ""},
+		{"synchro by user1984", ""},
 		{"Subtitles downloaded by MiniSubDownloader:\nhttp://strong-gg.info", ""},
 		// A URL inside dialogue is dialogue, and so are words about subtitles.
 		{"Razem z pets.com, Blockbuster i Askjeeve.", "Razem z pets.com, Blockbuster i Askjeeve."},
@@ -51,7 +53,7 @@ func TestCleanText(t *testing.T) {
 		// Lyrics and sound descriptions are not read.
 		{"\u266a Jingle bells \u266a", ""},
 		{"[DRZWI SKRZYPIĄ]", ""},
-		{"(KRZYCZY) Stój!", "Stój!"},
+		{"(KRZYCZY) Stój!", "Stój!"}, {"(КРИЧИТ) Стой!", "Стой!"},
 		// Shouted on-screen text, but not acronyms.
 		{"ZNOWU W BIBLIOTECE, WYBACZ.", "Znowu w bibliotece, wybacz."},
 		{"FBI!", "FBI!"},
@@ -139,9 +141,13 @@ func TestDecode(t *testing.T) {
 		{[]byte("\x81x"), "\ufffdx"},
 	}
 	for _, c := range cases {
-		if got := Decode(c.in); got != c.want {
+		if got := Decode(c.in, charmap.Windows1250); got != c.want {
 			t.Errorf("Decode(%q) = %q, want %q", c.in, got, c.want)
 		}
+	}
+	// Another language's code page: Windows-1251 "Привет".
+	if got := Decode([]byte("\xcf\xf0\xe8\xe2\xe5\xf2"), charmap.Windows1251); got != "Привет" {
+		t.Errorf("cp1251: %q", got)
 	}
 }
 
@@ -149,7 +155,7 @@ func TestParseReadsCP1250AndSorts(t *testing.T) {
 	data := []byte("2\r\n00:00:05,000 --> 00:00:06,000\r\n\xaf\xf3\xb3w\r\n\r\n" +
 		"1\r\n00:00:01,000 --> 00:00:02,500\r\nCze\x9c\xe6\r\n")
 	want := []Cue{{1, 2.5, "Cześć"}, {5, 6, "Żółw"}}
-	if got := ParseSRT(data); !reflect.DeepEqual(got, want) {
+	if got := ParseSRT(data, charmap.Windows1250); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
@@ -157,7 +163,7 @@ func TestParseReadsCP1250AndSorts(t *testing.T) {
 func TestParseShortMillisecondsAndJunk(t *testing.T) {
 	data := []byte("garbage\n\n1\n00:00:01.5 --> 00:00:02,25\nRaz\n\n2\nno timing here\n")
 	want := []Cue{{1.5, 2.25, "Raz"}}
-	if got := ParseSRT(data); !reflect.DeepEqual(got, want) {
+	if got := ParseSRT(data, charmap.Windows1250); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
@@ -184,7 +190,7 @@ func TestFormatRoundTrips(t *testing.T) {
 	if srt != want {
 		t.Errorf("FormatSRT = %q, want %q", srt, want)
 	}
-	if got := ParseSRT([]byte(srt)); !reflect.DeepEqual(got, cues) {
+	if got := ParseSRT([]byte(srt), charmap.Windows1250); !reflect.DeepEqual(got, cues) {
 		t.Errorf("round trip: got %+v, want %+v", got, cues)
 	}
 }

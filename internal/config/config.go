@@ -12,6 +12,8 @@ import (
 	"strings"
 
 	"github.com/robfig/cron/v3"
+
+	"github.com/mac-lucky/ai-lektor/internal/lang"
 )
 
 // DefaultCron runs the library pass at 01:00 every night.
@@ -30,6 +32,9 @@ var (
 
 // Config holds every setting; env names are in the README.
 type Config struct {
+	// Language voiced, a key of lang.Table; "" is lang.Default. Read it through Lang.
+	Language string
+
 	LibraryDirs  []string
 	StateDir     string
 	WorkDir      string
@@ -57,7 +62,7 @@ type Config struct {
 	LLMModel string
 	LLMKey   string
 
-	// Optional Radarr and Sonarr, asked which titles are Polish productions.
+	// Optional Radarr and Sonarr, asked which titles were made in Language.
 	RadarrURL string
 	RadarrKey string
 	SonarrURL string
@@ -79,7 +84,10 @@ type Config struct {
 
 // FromEnv reads the environment.
 func FromEnv() Config {
+	language := envChoice("LANGUAGE", lang.Default, lang.Codes())
 	return Config{
+		Language: language,
+
 		LibraryDirs:      envList("LIBRARY_DIRS", []string{"/library/movies", "/library/tv"}),
 		StateDir:         envString("STATE_DIR", "/state"),
 		WorkDir:          envString("WORK_DIR", "/tmp/ai-lektor"),
@@ -92,7 +100,7 @@ func FromEnv() Config {
 		TTSURL:         strings.TrimRight(envString("TTS_URL", ""), "/"),
 		TTSAPIKey:      envSecret("TTS_API_KEY"),
 		TTSModel:       envString("TTS_MODEL", ""),
-		TTSVoice:       envString("TTS_VOICE", "pl-PL-MarekNeural"),
+		TTSVoice:       envString("TTS_VOICE", lang.Get(language).Voice),
 		TTSRate:        envFloat("TTS_RATE", 1.0, 0.5, 2.0),
 		TTSConcurrency: envInt("TTS_CONCURRENCY", 4, 1),
 		TTSTimeout:     envInt("TTS_TIMEOUT", 120, 1),
@@ -121,6 +129,9 @@ func FromEnv() Config {
 		KeepWork:     envBool("KEEP_WORK", false),
 	}
 }
+
+// Lang is the language voiced.
+func (c Config) Lang() lang.Language { return lang.Get(c.Language) }
 
 // LogLevel reads LOG_LEVEL (DEBUG, INFO, WARNING or ERROR), INFO when unset or unknown.
 func LogLevel() slog.Level {

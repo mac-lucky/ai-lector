@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -45,7 +46,7 @@ func TestRules(t *testing.T) {
 		{"Zwykłe zdanie.", "Zwykłe zdanie."},
 	}
 	for _, c := range cases {
-		if got := Rules(c.raw); got != c.spoken {
+		if got := Rules(c.raw, "pl"); got != c.spoken {
 			t.Errorf("Rules(%q) = %q, want %q", c.raw, got, c.spoken)
 		}
 	}
@@ -260,4 +261,21 @@ type roundTripCounter struct {
 func (r roundTripCounter) RoundTrip(req *http.Request) (*http.Response, error) {
 	r.n.Add(1)
 	return r.next.RoundTrip(req)
+}
+
+// TestOtherLanguages: the Polish words stay out of other languages, which get
+// the digit grouping and an English prompt naming the language.
+func TestOtherLanguages(t *testing.T) {
+	if got := Rules("dr. Smith, 50 000 $ i 5 %", "ru"); got != "dr. Smith, 50000 $ i 5 %" {
+		t.Errorf("Rules ru = %q", got)
+	}
+	if got := Rules("5 %", ""); got != "5 procent" {
+		t.Errorf("Rules default = %q", got)
+	}
+	if p := prompt("uk"); !strings.Contains(p, "Ukrainian film voice-over") || strings.Contains(p, "%!") {
+		t.Errorf("prompt uk = %q", p)
+	}
+	if prompt("") != systemPrompt || prompt("pl") != systemPrompt {
+		t.Error("Polish lost its prompt")
+	}
 }

@@ -1,5 +1,5 @@
-// Command ai-lektor adds a Polish lektor track to every video in a library
-// that has Polish subtitles but no Polish audio.
+// Command ai-lektor adds a lektor track (Polish by default, see LANGUAGE) to
+// every video in a library that has subtitles but no audio in that language.
 package main
 
 import (
@@ -179,7 +179,7 @@ func cmdFile(ctx context.Context, args []string) int {
 	return 0
 }
 
-// cmdScan counts what a run would do, without speech: has Polish audio,
+// cmdScan counts what a run would do, without speech: has audio in the language,
 // subtitle found, subtitle sane.
 func cmdScan(ctx context.Context, args []string) int {
 	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
@@ -190,9 +190,10 @@ func cmdScan(ctx context.Context, args []string) int {
 		return 2
 	}
 	cfg := config.FromEnv()
-	polish, err := arr.PolishFolders(ctx, arr.Apps(cfg))
+	l := cfg.Lang()
+	native, err := arr.Folders(ctx, arr.Apps(cfg), l.Name)
 	if err != nil {
-		slog.Error("cannot ask which titles are Polish productions", "err", err)
+		slog.Error("cannot ask which titles are "+l.Name+" productions", "err", err)
 		return 1
 	}
 	counts := map[string]int{}
@@ -200,11 +201,11 @@ func cmdScan(ctx context.Context, args []string) int {
 		if ctx.Err() != nil {
 			return 1
 		}
-		if polish[arr.TitleFolder(video, cfg.LibraryDirs)] {
-			counts["Polish production"]++
+		if native[arr.TitleFolder(video, cfg.LibraryDirs)] {
+			counts[l.Name+" production"]++
 			continue
 		}
-		subj, err := pipeline.Check(ctx, video, "")
+		subj, err := pipeline.Check(ctx, video, "", l)
 		var skip *pipeline.SkipError
 		var reject *pipeline.RejectError
 		switch {
@@ -282,5 +283,5 @@ func llmFor(cfg config.Config) *normalize.LLM {
 	if cfg.LLMURL == "" || cfg.LLMModel == "" {
 		return nil
 	}
-	return &normalize.LLM{URL: cfg.LLMURL, Model: cfg.LLMModel, Key: cfg.LLMKey}
+	return &normalize.LLM{URL: cfg.LLMURL, Model: cfg.LLMModel, Key: cfg.LLMKey, Code: cfg.Language}
 }
